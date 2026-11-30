@@ -201,7 +201,7 @@ function startGame(m) {
   placeAt(m.pos[0], m.pos[2], Math.atan2(-m.pos[0], -m.pos[2]));
   setMode(m.mode, true);
   applyWorld();
-  $('login').hidden = true; $('hud').hidden = false; $('chat').hidden = false; $('touch').hidden = !isTouch;
+  $('login').hidden = true; $('hud').hidden = false; $('chat').hidden = false; $('touch').hidden = !isTouch; document.body.classList.toggle('touch', isTouch);
   document.querySelectorAll('.admin-only').forEach((e) => (e.hidden = !isAdmin));
   if (world.motd) showAnnounce(world.motd);
   if (isAdmin) { fillAdminWorld(); addChat({ from: 'System', text: 'Admin-Rechte aktiv. F2 öffnet das Admin-Panel.', sys: true }); }
@@ -330,24 +330,49 @@ addEventListener('mousemove', (e) => {
   lookPitch = Math.max(-1.2, Math.min(1.1, lookPitch + e.movementY * 0.0022)); lastLook = performance.now();
 });
 document.querySelectorAll('#touch button').forEach((b) => {
-  const k = b.dataset.k, hold = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space', 'ShiftLeft'].includes(k);
+  const k = b.dataset.k, hold = ['Space', 'ShiftLeft'].includes(k);
   b.addEventListener('touchstart', (e) => { e.preventDefault(); initAudio(); hold ? keys.add(k) : pressKey(k); }, { passive: false });
   b.addEventListener('touchend', (e) => { e.preventDefault(); keys.delete(k); }, { passive: false });
 });
-let lastTouch = null;
-canvas.addEventListener('touchstart', (e) => (lastTouch = e.touches[0]));
+// Analoger Joystick (links): hoch = Gas, runter = Bremse/rückwärts, seitlich = lenken
+const stick = { x: 0, y: 0, id: null };
+{
+  const el = $('stick'), knob = $('knob');
+  const move = (t) => {
+    const r = el.getBoundingClientRect(), R = r.width / 2;
+    let dx = (t.clientX - r.left - R) / R, dy = (t.clientY - r.top - R) / R;
+    const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
+    stick.x = dx; stick.y = dy;
+    knob.style.transform = `translate(${dx * R * 0.6}px, ${dy * R * 0.6}px)`;
+  };
+  const end = () => { stick.x = stick.y = 0; stick.id = null; knob.style.transform = ''; };
+  el.addEventListener('touchstart', (e) => { e.preventDefault(); initAudio(); const t = e.changedTouches[0]; stick.id = t.identifier; move(t); }, { passive: false });
+  el.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === stick.id) move(t); }, { passive: false });
+  el.addEventListener('touchend', (e) => { for (const t of e.changedTouches) if (t.identifier === stick.id) end(); });
+  el.addEventListener('touchcancel', end);
+}
+// Umschauen: Wischen auf dem Bild (eigener Finger, unabhängig vom Joystick)
+let look = null;
+canvas.addEventListener('touchstart', (e) => { if (look === null) { const t = e.changedTouches[0]; look = { id: t.identifier, x: t.clientX, y: t.clientY }; } });
 canvas.addEventListener('touchmove', (e) => {
-  const t = e.touches[0]; if (!lastTouch) return;
-  lookYaw = Math.max(-2.4, Math.min(2.4, lookYaw + (t.clientX - lastTouch.clientX) * 0.005));
-  lookPitch = Math.max(-1.2, Math.min(1.1, lookPitch + (t.clientY - lastTouch.clientY) * 0.005));
-  lastTouch = t; lastLook = performance.now();
+  for (const t of e.changedTouches) {
+    if (!look || t.identifier !== look.id) continue;
+    lookYaw = Math.max(-2.4, Math.min(2.4, lookYaw + (t.clientX - look.x) * 0.005));
+    lookPitch = Math.max(-1.2, Math.min(1.1, lookPitch + (t.clientY - look.y) * 0.005));
+    look.x = t.clientX; look.y = t.clientY; lastLook = performance.now();
+  }
 });
+const endLook = (e) => { for (const t of e.changedTouches) if (look && t.identifier === look.id) look = null; };
+canvas.addEventListener('touchend', endLook); canvas.addEventListener('touchcancel', endLook);
+const dz = (v) => (Math.abs(v) < 0.12 ? 0 : (v - Math.sign(v) * 0.12) / 0.88);
 const input = () => {
   const on = !frozen && !uiOpen();
   const k = (...c) => on && c.some((x) => keys.has(x));
+  const sx = on ? dz(stick.x) : 0, sy = on ? dz(stick.y) : 0;
   return {
-    throttle: k('KeyW', 'ArrowUp') ? 1 : 0, brake: k('KeyS', 'ArrowDown') ? 1 : 0,
-    steer: (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0),
+    throttle: Math.max(k('KeyW', 'ArrowUp') ? 1 : 0, Math.max(0, -sy)),
+    brake: Math.max(k('KeyS', 'ArrowDown') ? 1 : 0, Math.max(0, sy)),
+    steer: Math.max(-1, Math.min(1, (k('KeyD', 'ArrowRight') ? 1 : 0) - (k('KeyA', 'ArrowLeft') ? 1 : 0) + sx)),
     handbrake: k('Space'), boost: k('ShiftLeft', 'ShiftRight'), jump: k('Space'),
   };
 };
@@ -396,7 +421,7 @@ function updateMyHorse(dt) {
   const n = terrain.normal(h.pos.x, h.pos.z);
   const uphill = -V3.Dot(n, fwd); // >0 bergauf
   let target = 0;
-  if (inp.throttle) target = (inp.boost ? 15 : 8.5) * mult;
+  if (inp.throttle > 0.05) target = (inp.boost ? 15 : 8.5 * inp.throttle) * mult; // Joystick: halb gedrückt = Trab
   else if (inp.brake) target = h.speed > 0.5 ? 0 : -1.3;
   else if (h.speed > 1.8) target = 1.8; // ohne Gas in den Schritt zurückfallen
   target *= Math.max(0, 1 - Math.max(0, uphill) * 1.4);

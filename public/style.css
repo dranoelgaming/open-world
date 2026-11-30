@@ -43,7 +43,11 @@ input, select { background: rgba(255,255,255,0.08); color: var(--fg); border: 1p
 #banList li { margin: 4px 0; }
 
 #touch .pad { position: fixed; bottom: 20px; display: flex; gap: 12px; align-items: flex-end; }
-#touch .left { left: 20px; }
-#touch .right { right: 20px; flex-wrap: wrap; justify-content: flex-end; width: 260px; }
+#stick { position: fixed; left: 28px; bottom: 28px; width: 150px; height: 150px; border-radius: 50%; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.25); touch-action: none; }
+#knob { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: rgba(255,255,255,0.45); pointer-events: none; }
+#touch.active #hud { }
+body.touch #hud { left: 200px; }
+#touch .right { right: 20px; flex-wrap: wrap; justify-content: flex-end; width: 220px; }
 #touch button { width: 72px; height: 72px; border-radius: 50%; background: rgba(255,255,255,0.18); color: #fff; font-size: 24px; user-select: none; -webkit-user-select: none; }
 #touch button.small { width: 48px; height: 48px; font-size: 16px; }
+#touch button.txt { font-size: 18px; font-weight: 700; }
