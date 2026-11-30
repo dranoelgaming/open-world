@@ -112,7 +112,8 @@ export function createBikeGame({ store, adminPassword }) {
     const lim = ARENA / 2 + 10;
     if (Math.abs(p[0]) > lim || Math.abs(p[2]) > lim || p[1] < -100 || p[1] > 500) return;
     const now = Date.now();
-    const dt = Math.max(0.05, (now - me.lastMove) / 1000);
+    // Zeit seit dem letzten Update begrenzen: wer stillsteht, darf danach nicht beliebig weit "springen"
+    const dt = Math.min(0.5, Math.max(0.05, (now - me.lastMove) / 1000));
     const dist = Math.hypot(p[0] - me.pos[0], p[2] - me.pos[2]);
     if (msg.rs) { // Respawn / Neustart
       if (!validRespawn(me, p)) return send(me, { t: 'teleport', pos: me.pos });
