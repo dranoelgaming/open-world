@@ -6,13 +6,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { ADMIN_NAME } from '../shared/world.js';
-import { openDb } from './db.js';
+import { openDb, openBikeDb } from './db.js';
 import { createGame } from './game.js';
+import { createBikeGame } from './bike.js';
 import { externalAssetUrl } from '../shared/assets.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 3000);
-const store = openDb(process.env.DATA_DIR || path.join(root, 'data'));
+const dataDir = process.env.DATA_DIR || path.join(root, 'data');
+const store = openDb(dataDir);
+const bikeStore = openBikeDb(dataDir);
 
 let adminPassword = process.env.ADMIN_PASSWORD;
 if (!adminPassword) {
@@ -20,6 +23,7 @@ if (!adminPassword) {
   console.log(`[admin] Kein ADMIN_PASSWORD gesetzt. Einmal-Passwort für "${ADMIN_NAME}": ${adminPassword}`);
 }
 const game = createGame({ store, adminPassword });
+const bike = createBikeGame({ store: bikeStore, adminPassword });
 
 const app = express();
 app.get('/health', (_req, res) => res.send('ok'));
@@ -46,17 +50,21 @@ app.get(/^\/ext\/(.+)$/, async (req, res) => {
 });
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, maxPayload: 16 * 1024 });
-wss.on('connection', (ws) => {
-  const c = game.connect({
-    send: (s) => ws.readyState === 1 && ws.send(s),
-    close: () => ws.close(),
+// /bike-ws -> Mountainbike 3D, alles andere -> Open World
+const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+server.on('upgrade', (req, socket, head) => {
+  const target = new URL(req.url, 'http://x').pathname === '/bike-ws' ? bike : game;
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    const c = target.connect({
+      send: (s) => ws.readyState === 1 && ws.send(s),
+      close: () => ws.close(),
+    });
+    ws.on('message', (data, isBinary) => c.onMessage(isBinary ? data : data.toString()));
+    ws.on('close', () => c.onClose());
   });
-  ws.on('message', (data, isBinary) => c.onMessage(isBinary ? data : data.toString()));
-  ws.on('close', () => c.onClose());
 });
 
-function shutdown() { game.stop(); store.close(); process.exit(0); }
+function shutdown() { game.stop(); bike.stop(); store.close(); bikeStore.close(); process.exit(0); }
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 

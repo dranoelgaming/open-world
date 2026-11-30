@@ -3,6 +3,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import { createGame } from '../server/game.js';
 import { createStore } from '../server/store.js';
+import { createBikeGame } from '../server/bike.js';
+import { createBikeStore } from '../server/bikeStore.js';
 import { FILES, BABYLON_VERSION } from './static.gen.js';
 import { externalAssetUrl } from '../shared/assets.js';
 
@@ -13,29 +15,44 @@ const CDN = {
   '/lib/babylonjs-loaders/babylonjs.loaders.min.js': `https://cdn.jsdelivr.net/npm/babylonjs-loaders@${BABYLON_VERSION}/babylonjs.loaders.min.js`,
 };
 
+function sqlAdapter(ctx) {
+  const sql = ctx.storage.sql;
+  return { all: (q, ...p) => sql.exec(q, ...p).toArray(), run: (q, ...p) => { sql.exec(q, ...p); } };
+}
+
+function acceptSocket(game) {
+  const [client, server] = Object.values(new WebSocketPair());
+  server.accept();
+  const c = game.connect({
+    send: (s) => { try { server.send(s); } catch {} },
+    close: () => { try { server.close(1000, 'bye'); } catch {} c.onClose(); },
+  });
+  server.addEventListener('message', (e) => c.onMessage(e.data));
+  server.addEventListener('close', () => c.onClose());
+  server.addEventListener('error', () => c.onClose());
+  return new Response(null, { status: 101, webSocket: client });
+}
+
 export class GameRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    const sql = ctx.storage.sql;
-    const store = createStore({
-      all: (q, ...p) => sql.exec(q, ...p).toArray(),
-      run: (q, ...p) => { sql.exec(q, ...p); },
-    });
-    this.game = createGame({ store, adminPassword: env.ADMIN_PASSWORD });
+    this.game = createGame({ store: createStore(sqlAdapter(ctx)), adminPassword: env.ADMIN_PASSWORD });
   }
-
   async fetch(request) {
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket erwartet', { status: 426 });
-    const [client, server] = Object.values(new WebSocketPair());
-    server.accept();
-    const c = this.game.connect({
-      send: (s) => { try { server.send(s); } catch {} },
-      close: () => { try { server.close(1000, 'bye'); } catch {} c.onClose(); },
-    });
-    server.addEventListener('message', (e) => c.onMessage(e.data));
-    server.addEventListener('close', () => c.onClose());
-    server.addEventListener('error', () => c.onClose());
-    return new Response(null, { status: 101, webSocket: client });
+    return acceptSocket(this.game);
+  }
+}
+
+/** Mountainbike 3D: alle 100 Strecken in einem Objekt, Bestenlisten im eigenen SQLite-Speicher. */
+export class BikeRoom extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.game = createBikeGame({ store: createBikeStore(sqlAdapter(ctx)), adminPassword: env.ADMIN_PASSWORD });
+  }
+  async fetch(request) {
+    if (request.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket erwartet', { status: 426 });
+    return acceptSocket(this.game);
   }
 }
 
@@ -43,6 +60,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/ws') return env.ROOM.get(env.ROOM.idFromName('main')).fetch(request);
+    if (url.pathname === '/bike-ws') return env.BIKE.get(env.BIKE.idFromName('main')).fetch(request);
+    if (url.pathname === '/bike') return Response.redirect(url.origin + '/bike/', 301);
     if (url.pathname === '/health') return new Response('ok');
     if (CDN[url.pathname]) {
       const r = await fetch(CDN[url.pathname], { cf: { cacheEverything: true, cacheTtl: 86400 } });

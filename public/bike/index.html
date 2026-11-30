@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#10141c">
+  <title>Mountainbike 3D</title>
+  <link rel="stylesheet" href="/bike/style.css">
+  <script src="/lib/babylonjs/babylon.js"></script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- Start -->
+  <div id="start" class="screen">
+    <div class="card">
+      <h1>🚵 Mountainbike 3D</h1>
+      <p class="sub">Multiplayer · 100 Strecken · über 20 Tricks</p>
+      <label>Fahrername <input id="name" maxlength="16" autocomplete="off" placeholder="z. B. Leo_99"></label>
+      <label>Farbe <input id="color" type="color" value="#2a7de1"></label>
+      <label id="pwRow" hidden>Admin-Passwort <input id="pw" type="password"></label>
+      <label>Grafik
+        <select id="quality"><option value="high">Hoch</option><option value="medium" selected>Mittel</option><option value="low">Niedrig</option></select>
+      </label>
+      <button id="go" class="big">Los geht's</button>
+      <p id="startErr" class="err"></p>
+      <p class="hint"><a href="/">← zur Open World</a></p>
+    </div>
+  </div>
+
+  <!-- Streckenwahl -->
+  <div id="tracks" class="screen" hidden>
+    <div class="card wide">
+      <h1>🚵 Mountainbike 3D</h1>
+      <p class="sub">Wähle eine von 100 Strecken · <span id="onlineCount">0</span> online</p>
+      <div id="themeList"></div>
+      <div id="variantBox" hidden>
+        <h3 id="variantTitle"></h3>
+        <div id="variantList"></div>
+      </div>
+      <div class="row">
+        <button id="busiest" class="ghost">👥 Wo die meisten fahren</button>
+        <button id="randomTrack" class="ghost">🎲 Zufällige Strecke</button>
+      </div>
+      <p class="hint" id="helpText">
+        Regler links unten = lenken · Bremse · ⬆ Sprung<br>
+        In der Luft: ↺ Salto zurück, ↻ Salto vor (gedrückt halten). Lande gerade, sonst crashst du.
+        Mit TRICKS: über 20 Tricks (Flips, Spins, Whips, No-Footer, Drift …). Mehrere Tricks in einem Sprung = Combo! Du trittst automatisch.<br>
+        <span class="kbd-only">Tastatur: A/D oder ←/→ lenken · S/↓ Bremse · Leertaste/W Sprung · Shift schneller · Q/E Salto · A/D in der Luft = Drehung · 1–0 Tricks · T Trick-Liste · X Absteigen · C Kamera · R Neustart · Enter Chat · Esc Menü</span>
+      </p>
+    </div>
+  </div>
+
+  <!-- Spiel-Oberfläche -->
+  <div id="ui" hidden>
+    <button id="menuBtn" class="chip">☰ Menü</button>
+    <div id="topInfo"><b id="trackName"></b><span id="roomInfo"></span></div>
+    <div id="scoreBox"><div><small>Punkte</small><b id="points">0</b></div><div><small>Beste Combo</small><b id="bestCombo">0</b></div></div>
+    <div id="lapBox" hidden><span id="cpArrow">⬆</span> <b id="lapTime">0:00.00</b> <small id="cpInfo"></small><div id="bestLap"></div></div>
+    <div id="combo"></div>
+    <div id="popup"></div>
+    <div id="feed"></div>
+    <div id="tags"></div>
+    <div id="speedo"><b id="speed">0</b> km/h</div>
+
+    <div id="chat">
+      <div id="chatLog"></div>
+      <input id="chatInput" maxlength="200" placeholder="Nachricht… (Enter)" hidden>
+    </div>
+
+    <div id="steerBox"><input id="steer" type="range" min="-100" max="100" value="0" aria-label="Lenken"><div class="lbl">◀ lenken ▶</div></div>
+    <div id="buttons">
+      <button id="bBrake" class="ctl wide">BREMSE</button>
+      <button id="bJump" class="ctl">⬆</button>
+      <button id="bBack" class="ctl">↺</button>
+      <button id="bFront" class="ctl">↻</button>
+      <button id="bTricks" class="ctl wide">TRICKS</button>
+      <button id="bWalk" class="ctl wide small">🚶 Absteigen</button>
+      <button id="bCam" class="ctl small">📷</button>
+    </div>
+
+    <div id="trickPanel" hidden></div>
+  </div>
+
+  <!-- Menü im Spiel -->
+  <div id="menu" class="screen dim" hidden>
+    <div class="card">
+      <h2>☰ Menü</h2>
+      <button id="mResume" class="big">Weiterfahren</button>
+      <button id="mRestart" class="ghost">↺ Neustart (an den Start)</button>
+      <button id="mTracks" class="ghost">🗺️ Strecke wechseln</button>
+      <button id="mBoard" class="ghost">🏆 Bestenliste</button>
+      <button id="mHelp" class="ghost">❔ Steuerung</button>
+    </div>
+  </div>
+
+  <div id="board" class="screen dim" hidden>
+    <div class="card wide">
+      <h2>🏆 Bestenliste <small id="boardTrack"></small></h2>
+      <div class="cols">
+        <div><h3>Beste Combo</h3><ol id="boardCombos"></ol></div>
+        <div id="boardLapCol"><h3>Beste Runde</h3><ol id="boardLaps"></ol></div>
+        <div><h3>Punkte gesamt</h3><ol id="boardPoints"></ol></div>
+      </div>
+      <button id="boardClose" class="big">Zurück</button>
+    </div>
+  </div>
+
+  <div id="help" class="screen dim" hidden>
+    <div class="card">
+      <h2>❔ Steuerung</h2>
+      <p>Regler links unten = lenken · <b>BREMSE</b> · <b>⬆</b> Sprung<br>
+        In der Luft: <b>↺</b> Salto zurück, <b>↻</b> Salto vor (gedrückt halten), Lenken = Drehung (180/360…).<br>
+        Lande gerade, sonst crashst du. Mit <b>TRICKS</b> über 20 Tricks. Mehrere Tricks in einem Sprung = Combo!<br>
+        Bremsen + scharf lenken bei Tempo = Drift. Du trittst automatisch.</p>
+      <p class="kbd-only">A/D, ←/→ lenken · S/↓ Bremse · Leertaste/W/↑ Sprung · Shift schneller treten · Q Salto zurück · E Salto vor · 1–0 Tricks · T Trick-Liste · X Absteigen · C Kamera · R Neustart · Enter Chat · Esc Menü</p>
+      <button id="helpClose" class="big">OK</button>
+    </div>
+  </div>
+
+  <div id="announce" hidden></div>
+  <div id="loading" hidden>Strecke wird gebaut …</div>
+
+  <script type="module" src="/bike/bike.js"></script>
+</body>
+</html>

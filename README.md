@@ -12,7 +12,34 @@ ADMIN_PASSWORD=deinGeheimesPasswort npm start
 
 Ohne `ADMIN_PASSWORD` erzeugt der Server beim Start ein Einmal-Passwort und schreibt es in die Konsole.
 
-## Steuerung
+## 🚵 Mountainbike 3D (Multiplayer)
+
+Unter **`/bike/`** (lokal http://localhost:3000/bike/) läuft ein eigenes Fahrrad-Spiel im selben Server:
+
+- **100 Strecken** in 12 Themen: Hügelland, Sprung-Park, Skate-Bowl, Wellenbahn, Berg-Abfahrt, Gruselnacht, Rundstrecke, MTB-Trail (Zeitfahren), Wüsten-Dünen, Schnee-Hügel, Halfpipe-Canyon, Felsen-Rücken – je 8–9 Varianten von leicht bis extrem, deterministisch erzeugt (`shared/bike.js`)
+- **Multiplayer pro Strecke:** Wer auf derselben Strecke fährt, sieht die anderen live (inkl. Tricks, Crashs, Absteigen), Namensschilder, Chat für alle, Live-Feed mit Combos und Rundenzeiten
+- **Fahrphysik:** automatisches Treten, Bremse, Sprung, Rampen mit echtem Absprung, Halfpipe/Bowl mit Vert-Air (automatische 180°-Drehung), Drift, Hindernisse
+- **Tricks:** Salto vor/zurück (gedrückt halten), Drehungen 180–900 (in der Luft lenken), 20 Knopf-Tricks (Superman, Tailwhip, Barspin, No-Footer, Can-Can …), Combos mit Bonus. Schief oder mit unfertigem Trick gelandet = Crash
+- **Rennen:** Rundstrecke und MTB-Trail haben Checkpoints; der Server misst die Rundenzeit selbst
+- **Bestenliste** pro Strecke (beste Combo, beste Runde) und Gesamtpunkte, dauerhaft in SQLite (`data/bike.db` bzw. Durable Object `BikeRoom`). Der Server rechnet die Punkte selbst nach und prüft Tempo, Respawns und Checkpoints
+
+| Taste | Aktion |
+|---|---|
+| A/D, ←/→ | Lenken (in der Luft: drehen) |
+| S/↓ | Bremse (+ scharf lenken = Drift) |
+| Leertaste/W/↑ | Sprung |
+| Shift | schneller treten |
+| Q / E | Salto zurück / vor (halten) |
+| 1–0, T | Tricks, Trick-Liste |
+| X | Absteigen / Aufsteigen |
+| C | Kamera (Verfolger, Weit, Seite, Helm) |
+| R | Neustart am Start |
+| Enter / Esc | Chat / Menü |
+
+Auf Handy/Tablet: Regler links unten = lenken, Knöpfe rechts (BREMSE, ⬆, ↺, ↻, TRICKS, 🚶, 📷).
+Admin (`dranoelgaming`) im Chat: `/kick Name`, `/ban Name`, `/unban Name`, `/say Text`.
+
+## Steuerung (Open World)
 
 Nur Ich-Perspektive.
 
@@ -54,7 +81,8 @@ Der Name ist reserviert und nur mit Admin-Passwort nutzbar. Jede Admin-Aktion pr
 
 - `shared/world.js` – deterministisches Terrain, Bäume, Fahrzeugwerte (Client + Server)
 - `server/game.js` – Spiellogik: 15 Hz Snapshots, Plausibilitätsprüfung der Bewegung, Admin-Befehle
-- `server/store.js` – Datenbank (SQLite), `server/index.js` – lokaler Node-Server
+- `server/store.js` – Datenbank (SQLite), `server/index.js` – lokaler Node-Server (`/ws` Open World, `/bike-ws` Mountainbike)
+- `shared/bike.js`, `server/bike.js`, `server/bikeStore.js`, `public/bike/` – Mountainbike 3D
 - `public/game.js` – Babylon.js: PBR, Himmel mit Tag/Nacht, Kaskadenschatten, Post-Processing, Fahrphysik, Interpolation, HUD, Chat, Admin-Panel
 
 ## Nächste Schritte
@@ -65,9 +93,9 @@ Der Name ist reserviert und nur mit Admin-Passwort nutzbar. Jede Admin-Aktion pr
 
 ## Online (Cloudflare)
 
-Live: **https://open-world.jonathanrontgen7.workers.dev**
+Live: `https://open-world.<deine-subdomain>.workers.dev`, Mountainbike unter `/bike/`. Die Subdomain steht im Cloudflare-Dashboard unter Workers & Pages. Das Cloudflare-Konto ergibt sich aus dem Schlüssel `CLOUDFLARE_API_TOKEN` (in `wrangler.toml` ist kein Konto fest eingetragen).
 
-- `worker/index.js` – Cloudflare Worker: liefert die Dateien aus, `/ws` geht an das Durable Object `GameRoom`
+- `worker/index.js` – Cloudflare Worker: liefert die Dateien aus, `/ws` geht an das Durable Object `GameRoom`, `/bike-ws` an `BikeRoom`
 - Im Durable Object läuft dieselbe Spiellogik (`server/game.js`) wie lokal; die Daten liegen in dessen SQLite-Speicher und bleiben dauerhaft erhalten
 - Babylon.js wird vom npm-CDN (jsdelivr) in genau der Version aus `package-lock.json` geladen
 - Admin-Passwort ist ein Cloudflare-Secret: `npx wrangler secret put ADMIN_PASSWORD`
