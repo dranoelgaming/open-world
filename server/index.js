@@ -8,6 +8,7 @@ import { WebSocketServer } from 'ws';
 import { ADMIN_NAME } from '../shared/world.js';
 import { openDb } from './db.js';
 import { createGame } from './game.js';
+import { externalAssetUrl } from '../shared/assets.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 3000);
@@ -26,6 +27,23 @@ app.use(express.static(path.join(root, 'public')));
 app.use('/shared', express.static(path.join(root, 'shared')));
 app.use('/lib/babylonjs', express.static(path.join(root, 'node_modules/babylonjs')));
 app.use('/lib/babylonjs-materials', express.static(path.join(root, 'node_modules/babylonjs-materials')));
+app.use('/lib/babylonjs-loaders', express.static(path.join(root, 'node_modules/babylonjs-loaders')));
+// Externe Assets (Automodell, Poly-Haven-Texturen) über den eigenen Server, mit Cache
+const assetCache = new Map();
+app.get(/^\/ext\/(.+)$/, async (req, res) => {
+  const url = externalAssetUrl(req.params[0]);
+  if (!url) return res.status(404).end();
+  try {
+    let hit = assetCache.get(url);
+    if (!hit) {
+      const r = await fetch(url);
+      if (!r.ok) return res.status(r.status).end();
+      hit = { type: r.headers.get('content-type'), body: Buffer.from(await r.arrayBuffer()) };
+      assetCache.set(url, hit);
+    }
+    res.set('content-type', hit.type).set('cache-control', 'public, max-age=86400').send(hit.body);
+  } catch (e) { res.status(502).send(String(e)); }
+});
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, maxPayload: 16 * 1024 });

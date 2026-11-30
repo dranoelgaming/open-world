@@ -10,6 +10,7 @@ button.ghost { background: rgba(255,255,255,0.12); color: var(--fg); }
 input, select { background: rgba(255,255,255,0.08); color: var(--fg); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 6px 8px; font: inherit; }
 .err { color: #ff8a80; min-height: 1.2em; margin: 8px 0 0; }
 .hint { color: var(--muted); font-size: 12px; }
+.credits { color: var(--muted); font-size: 10px; margin: 0; }
 
 #login { top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(380px, calc(100% - 32px)); display: flex; flex-direction: column; gap: 10px; }
 #login h1 { margin: 0 0 6px; letter-spacing: 0.04em; }
@@ -43,6 +44,6 @@ input, select { background: rgba(255,255,255,0.08); color: var(--fg); border: 1p
 
 #touch .pad { position: fixed; bottom: 20px; display: flex; gap: 12px; align-items: flex-end; }
 #touch .left { left: 20px; }
-#touch .right { right: 20px; flex-wrap: wrap; justify-content: flex-end; width: 200px; }
+#touch .right { right: 20px; flex-wrap: wrap; justify-content: flex-end; width: 260px; }
 #touch button { width: 72px; height: 72px; border-radius: 50%; background: rgba(255,255,255,0.18); color: #fff; font-size: 24px; user-select: none; -webkit-user-select: none; }
 #touch button.small { width: 48px; height: 48px; font-size: 16px; }
