@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Open World</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="/lib/babylonjs/babylon.js"></script>
+  <script src="/lib/babylonjs-materials/babylonjs.materials.min.js"></script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div id="login" class="panel">
+    <h1>Open World</h1>
+    <label>Spielername <input id="name" maxlength="16" autocomplete="off"></label>
+    <label>Fahrzeugfarbe <input id="color" type="color" value="#b02020"></label>
+    <label id="pwRow" hidden>Admin-Passwort <input id="pw" type="password"></label>
+    <label>Grafik
+      <select id="quality">
+        <option value="high">Hoch</option>
+        <option value="medium" selected>Mittel</option>
+        <option value="low">Niedrig</option>
+      </select>
+    </label>
+    <button id="play">Spielen</button>
+    <p id="loginError" class="err"></p>
+    <p class="hint">W/S Gas/Bremse · A/D lenken · Shift Galopp · Leertaste Handbremse<br>F Auto/Pferd wechseln · V Kamera · T Chat · F2 Admin</p>
+  </div>
+
+  <div id="hud" hidden>
+    <div id="speed"><b>0</b> km/h</div>
+    <div id="info"></div>
+  </div>
+  <div id="announce" hidden></div>
+  <div id="tags"></div>
+
+  <div id="chat" hidden>
+    <div id="chatLog"></div>
+    <input id="chatInput" maxlength="200" placeholder="Nachricht… (Enter)" hidden>
+  </div>
+
+  <div id="touch" hidden>
+    <div class="pad left"><button data-k="KeyA">◀</button><button data-k="KeyD">▶</button></div>
+    <div class="pad right">
+      <button data-k="KeyF" class="small">F</button><button data-k="KeyV" class="small">V</button><button data-k="F2" class="small admin-only">⚙</button>
+      <button data-k="KeyS">▼</button><button data-k="KeyW">▲</button>
+    </div>
+  </div>
+
+  <div id="admin" class="panel" hidden>
+    <h2>Admin-Panel <button id="adminClose" class="x">✕</button></h2>
+    <section>
+      <h3>Spieler</h3>
+      <table id="adminPlayers"></table>
+      <button data-cmd="tp_all_here">Alle zu mir holen</button>
+    </section>
+    <section class="grid">
+      <h3>Welt</h3>
+      <label>Uhrzeit <input id="wTime" type="range" min="0" max="24" step="0.25"> <span id="wTimeVal"></span></label>
+      <label>Zeitraffer (Std/Min) <input id="wTimeSpeed" type="number" min="0" max="60" step="0.5"></label>
+      <label><input id="wTimeFrozen" type="checkbox"> Zeit anhalten</label>
+      <label>Wetter
+        <select id="wWeather"><option value="clear">Klar</option><option value="fog">Nebel</option><option value="rain">Regen</option></select>
+      </label>
+      <label>Tempo-Faktor <input id="wSpeed" type="range" min="0.1" max="5" step="0.1"> <span id="wSpeedVal"></span></label>
+      <label><input id="wCars" type="checkbox"> Autos erlaubt</label>
+      <label><input id="wHorses" type="checkbox"> Pferde erlaubt</label>
+      <label>Max. Spieler <input id="wMax" type="number" min="1" max="64"></label>
+      <label>Begrüßung <input id="wMotd" maxlength="200"></label>
+      <button id="wApply">Welt übernehmen</button>
+    </section>
+    <section>
+      <h3>Ankündigung</h3>
+      <input id="annText" maxlength="200" placeholder="Text an alle"> <button id="annSend">Senden</button>
+    </section>
+    <section>
+      <h3>Bans</h3>
+      <ul id="banList"></ul>
+    </section>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
