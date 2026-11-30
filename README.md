@@ -60,3 +60,17 @@ Der Name ist reserviert und nur mit Admin-Passwort nutzbar. Jede Admin-Aktion pr
 4. Nach dem Build ist das Spiel unter `https://open-world-xxxx.onrender.com` erreichbar.
 
 Hinweis: Der Gratis-Plan schläft nach 15 Minuten ohne Besucher ein; der erste Aufruf dauert dann ca. 30–60 s. Für dauerhaftes Spielen den Starter-Plan nehmen. Alternativ läuft das `Dockerfile` auf Railway, Fly.io oder jedem VPS.
+
+## Datenbank
+
+Der Server speichert in SQLite (`data/game.db`, eingebaut in Node.js ≥ 22.13):
+
+- Welt-Einstellungen aus dem Admin-Panel (Uhrzeit, Wetter, Tempo …)
+- Bans
+- Spieler: letzte Position, Fahrzeug, Farbe, Spielzeit, gefahrene Strecke, Besuche
+
+Speicherort per `DATA_DIR` änderbar. **Auf Render** braucht es dafür eine Persistent Disk (Starter-Plan), Mount-Pfad z. B. `/var/data` und `DATA_DIR=/var/data` – im Gratis-Plan wird die Datenbank bei jedem Neustart geleert.
+
+## GitHub Actions
+
+`.github/workflows/ci.yml` läuft bei jedem Push: installiert alles, prüft die Syntax und startet `npm test`. Der Test fährt den echten Server hoch, spielt Admin + Spieler durch, startet neu und prüft, dass Wetter, Bans, Position und Statistik erhalten bleiben.

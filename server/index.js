@@ -5,10 +5,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { WORLD, MOUNTS, ADMIN_NAME, heightAt } from '../shared/world.js';
+import { openDb } from './db.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 3000);
 const TICK_HZ = 15;
+const db = openDb(process.env.DATA_DIR || path.join(root, 'data'));
 
 let ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 if (!ADMIN_PASSWORD) {
@@ -27,7 +29,7 @@ const server = http.createServer(app);
 const wss = new WebSocketServer({ server, maxPayload: 16 * 1024 });
 
 // ---------- Weltzustand (vom Admin steuerbar) ----------
-const world = {
+const world = db.loadWorld({
   time: 10.5,            // Uhrzeit 0..24
   timeSpeed: 1,          // Spielstunden pro Echtminute
   timeFrozen: false,
@@ -37,8 +39,8 @@ const world = {
   allowHorses: true,
   maxPlayers: 30,
   motd: 'Willkommen in der offenen Welt!',
-};
-const bans = new Set();
+});
+const bans = new Set(db.loadBans());
 const players = new Map(); // id -> player
 let nextId = 1;
 
@@ -81,11 +83,15 @@ wss.on('connection', (ws) => {
       if (!isAdmin && players.size >= world.maxPlayers) return send(ws, { t: 'error', text: 'Server ist voll.' });
       const color = /^#[0-9a-fA-F]{6}$/.test(msg.color) ? msg.color : '#b02020';
       const mode = allowedMode('car') ? 'car' : 'horse';
-      me = { id: nextId++, ws, name, color, admin: isAdmin, frozen: false, mode, pos: spawnPoint(), rot: [0, 0, 0], speed: 0, lastMove: Date.now(), strikes: 0 };
+      const saved = db.getPlayer(lower);
+      const savedOk = saved && [saved.x, saved.y, saved.z].every(Number.isFinite) && heightAt(saved.x, saved.z) > 0;
+      const startMode = saved && saved.mode in MOUNTS && allowedMode(saved.mode) ? saved.mode : mode;
+      me = { id: nextId++, ws, name, color, admin: isAdmin, frozen: false, mode: startMode, pos: savedOk ? [saved.x, saved.y + 1, saved.z] : spawnPoint(), rot: [0, 0, 0], speed: 0, lastMove: Date.now(), strikes: 0, savedAt: Date.now(), distSinceSave: 0 };
+      db.joinPlayer(me);
       players.set(me.id, me);
       send(ws, { t: 'welcome', id: me.id, admin: me.admin, pos: me.pos, mode: me.mode, world, players: [...players.values()].map(publicPlayer) });
       broadcast({ t: 'player_join', player: publicPlayer(me) });
-      sysChat(`${name} ist beigetreten.`);
+      sysChat(saved ? `${name} ist zurück (Besuch Nr. ${saved.joins + 1}).` : `${name} ist zum ersten Mal hier.`);
       return;
     }
 
@@ -102,6 +108,7 @@ wss.on('connection', (ws) => {
           return;
         }
         me.strikes = 0;
+        me.distSinceSave += dist;
         me.pos = msg.p; me.lastMove = now;
         me.rot = msg.r.slice(0, 3).map((v) => (Number.isFinite(v) ? v : 0));
         me.speed = Number.isFinite(msg.s) ? msg.s : 0;
@@ -130,6 +137,7 @@ wss.on('connection', (ws) => {
   ws.on('close', () => {
     clearInterval(chatTimer);
     if (!me) return;
+    db.savePlayer(me);
     players.delete(me.id);
     broadcast({ t: 'player_leave', id: me.id });
     sysChat(`${me.name} hat das Spiel verlassen.`);
@@ -147,14 +155,19 @@ function handleAdmin(admin, msg) {
     case 'kick':
     case 'ban':
       if (!target || target.admin) return;
-      if (msg.cmd === 'ban') bans.add(target.name.toLowerCase());
+      if (msg.cmd === 'ban') { bans.add(target.name.toLowerCase()); db.addBan(target.name.toLowerCase(), admin.name); }
       send(target.ws, { t: 'kicked', text: msg.cmd === 'ban' ? 'Du wurdest gebannt.' : 'Du wurdest gekickt.' });
       target.ws.close();
       sysChat(`${target.name} wurde ${msg.cmd === 'ban' ? 'gebannt' : 'gekickt'}.`);
       break;
     case 'unban':
       bans.delete(String(msg.name || '').toLowerCase());
+      db.removeBan(String(msg.name || '').toLowerCase());
       send(admin.ws, { t: 'bans', list: [...bans] });
+      break;
+    case 'stats':
+      for (const p of players.values()) db.savePlayer(p);
+      send(admin.ws, { t: 'stats', list: db.topPlayers() });
       break;
     case 'bans':
       send(admin.ws, { t: 'bans', list: [...bans] });
@@ -208,6 +221,7 @@ function handleAdmin(admin, msg) {
           broadcast({ t: 'player_update', player: publicPlayer(p) });
         }
       }
+      db.saveWorld(world);
       broadcast({ t: 'world', world });
       break;
     }
@@ -227,4 +241,14 @@ setInterval(() => {
   });
 }, 1000 / TICK_HZ);
 
-server.listen(PORT, () => console.log(`Server läuft auf http://localhost:${PORT}`));
+// Regelmäßig speichern + sauber herunterfahren
+setInterval(() => { for (const p of players.values()) db.savePlayer(p); }, 15000);
+function shutdown() {
+  for (const p of players.values()) db.savePlayer(p);
+  db.close();
+  process.exit(0);
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
+
+server.listen(PORT, () => console.log(`Server läuft auf http://localhost:${server.address().port}`));

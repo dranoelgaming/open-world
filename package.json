@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "description": "3D Open-World Multiplayer Browsergame (Babylon.js + WebSocket)",
   "scripts": {
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js"
   },
   "keywords": [],
   "author": "",
@@ -16,6 +17,6 @@
   },
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   }
 }

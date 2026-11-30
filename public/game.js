@@ -363,6 +363,7 @@ function onMessage(m) {
     case 'frozen': frozen = m.value; if (frozen) me.speed = 0; showAnnounce(frozen ? 'Du wurdest vom Admin eingefroren.' : 'Du kannst dich wieder bewegen.'); break;
     case 'kicked': showAnnounce(m.text); myId = 0; break;
     case 'bans': renderBans(m.list); break;
+    case 'stats': renderStats(m.list); break;
   }
 }
 
@@ -611,7 +612,7 @@ const adminCmd = (cmd, extra = {}) => send({ t: 'admin', cmd, ...extra });
 function toggleAdmin() {
   if (!isAdmin) return;
   $('admin').hidden = !$('admin').hidden;
-  if (!$('admin').hidden) { document.exitPointerLock?.(); keys.clear(); refreshAdmin(); fillAdminWorld(); adminCmd('bans'); }
+  if (!$('admin').hidden) { document.exitPointerLock?.(); keys.clear(); refreshAdmin(); fillAdminWorld(); adminCmd('bans'); adminCmd('stats'); }
 }
 $('adminClose').onclick = toggleAdmin;
 document.querySelector('[data-cmd="tp_all_here"]').onclick = () => adminCmd('tp_all_here');
@@ -650,6 +651,16 @@ $('wApply').onclick = () => adminCmd('world', { world: {
   speedMultiplier: +$('wSpeed').value, allowCars: $('wCars').checked, allowHorses: $('wHorses').checked, maxPlayers: +$('wMax').value, motd: $('wMotd').value,
 } });
 $('annSend').onclick = () => { adminCmd('announce', { text: $('annText').value }); $('annText').value = ''; };
+$('statsRefresh').onclick = () => adminCmd('stats');
+function renderStats(list) {
+  const t = $('statsTable'); t.replaceChildren();
+  const head = t.insertRow(); ['Spieler', 'Spielzeit', 'Strecke', 'Besuche', 'Zuletzt'].forEach((h) => (head.insertCell().textContent = h));
+  for (const p of list) {
+    const r = t.insertRow();
+    const h = Math.floor(p.playtime_s / 3600), mi = Math.floor((p.playtime_s % 3600) / 60);
+    [p.display, `${h} h ${mi} min`, `${(p.distance_m / 1000).toFixed(1)} km`, p.joins, new Date(p.last_seen).toLocaleDateString('de-DE')].forEach((v) => (r.insertCell().textContent = v));
+  }
+}
 function renderBans(list) {
   const ul = $('banList'); ul.replaceChildren();
   if (!list.length) { ul.textContent = 'Keine Bans.'; return; }
