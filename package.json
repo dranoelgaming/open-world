@@ -14,5 +14,8 @@
     "express": "^4.22.3",
     "ws": "^8.23.1"
   },
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  }
 }

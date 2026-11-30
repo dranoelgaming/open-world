@@ -17,6 +17,7 @@ if (!ADMIN_PASSWORD) {
 }
 
 const app = express();
+app.get('/health', (_req, res) => res.send('ok'));
 app.use(express.static(path.join(root, 'public')));
 app.use('/shared', express.static(path.join(root, 'shared')));
 app.use('/lib/babylonjs', express.static(path.join(root, 'node_modules/babylonjs')));

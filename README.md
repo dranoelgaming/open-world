@@ -51,3 +51,12 @@ Der Name ist reserviert und nur mit Admin-Passwort nutzbar. Jede Admin-Aktion pr
 3. Autoritative Server-Physik (Rapier) statt Plausibilitätsprüfung
 4. Bans/Einstellungen persistent speichern (SQLite)
 5. Hosting (z. B. Render, Railway, Fly.io) mit HTTPS
+
+## Online stellen (Render, kostenlos)
+
+1. Repo auf GitHub pushen.
+2. Auf render.com mit GitHub anmelden → **New → Blueprint** → dieses Repo wählen (`render.yaml` wird erkannt).
+3. Bei `ADMIN_PASSWORD` ein eigenes, sicheres Passwort eintragen → **Apply**.
+4. Nach dem Build ist das Spiel unter `https://open-world-xxxx.onrender.com` erreichbar.
+
+Hinweis: Der Gratis-Plan schläft nach 15 Minuten ohne Besucher ein; der erste Aufruf dauert dann ca. 30–60 s. Für dauerhaftes Spielen den Starter-Plan nehmen. Alternativ läuft das `Dockerfile` auf Railway, Fly.io oder jedem VPS.
