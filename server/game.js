@@ -93,7 +93,7 @@ export function createGame({ store, adminPassword }) {
     const mode = saved && saved.mode in MOUNTS && allowedMode(saved.mode) ? saved.mode : allowedMode('car') ? 'car' : 'horse';
     const me = {
       id: nextId++, conn, name, color, admin: isAdmin, frozen: false, mode,
-      pos: savedOk ? [saved.x, saved.y + 1, saved.z] : spawnPoint(), rot: [0, 0, 0], speed: 0,
+      pos: savedOk ? [saved.x, saved.y + 1, saved.z] : spawnPoint(), rot: [0, 0, 0, 1], speed: 0,
       lastMove: Date.now(), strikes: 0, savedAt: Date.now(), distSinceSave: 0, chatTokens: 5, chatAt: Date.now(),
     };
     store.joinPlayer(me);
@@ -120,7 +120,7 @@ export function createGame({ store, adminPassword }) {
         me.strikes = 0;
         me.distSinceSave += dist;
         me.pos = msg.p; me.lastMove = now;
-        me.rot = msg.r.slice(0, 3).map((v) => (Number.isFinite(v) ? v : 0));
+        me.rot = [0, 1, 2, 3].map((i) => (Number.isFinite(msg.r[i]) ? Math.max(-1, Math.min(1, msg.r[i])) : i === 3 ? 1 : 0)); // Quaternion
         me.speed = Number.isFinite(msg.s) ? msg.s : 0;
         break;
       }

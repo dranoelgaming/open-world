@@ -7,7 +7,7 @@ export const WORLD = {
 };
 
 export const MOUNTS = {
-  car:   { maxSpeed: 55, accel: 9,  brake: 18, reverse: 10, turn: 0.9, label: 'Auto' },
+  car:   { maxSpeed: 80, accel: 9,  brake: 18, reverse: 10, turn: 0.9, label: 'Auto' },
   horse: { maxSpeed: 17, accel: 6,  brake: 10, reverse: 2,  turn: 2.2, label: 'Pferd' },
 };
 
@@ -36,15 +36,17 @@ export function fbm(x, y, oct = 5) {
 /** Analytische Terrainhöhe (Meter) an Weltposition x/z. */
 export function heightAt(x, z) {
   const nx = x / 420, nz = z / 420;
-  let h = fbm(nx, nz, 6) * 55;
-  const r = 1 - Math.abs(fbm(nx * 0.45 + 17.3, nz * 0.45 - 4.1, 5) * 2 - 1);
-  h += Math.pow(r, 3.2) * 150 - 22;
+  const d = Math.hypot(x, z);
+  // Sanfte Hügel überall
+  let h = fbm(x / 700 + 3.7, z / 700 - 1.2, 4) * 55 - 14 + fbm(x / 40, z / 40, 2) * 1.2;
+  // Berge erst außerhalb des Zentrums, weich ansteigend
+  const r = 1 - Math.abs(fbm(nx * 0.45 + 17.3, nz * 0.45 - 4.1, 4) * 2 - 1);
+  const m = Math.min(1, Math.max(0, (d - 380) / 520));
+  h += Math.pow(r, 2.5) * 160 * smooth(m);
   // Insel: zum Rand hin ins Meer abfallen
-  const d = Math.hypot(x, z) / (WORLD.size * 0.5);
-  h -= Math.max(0, d - 0.68) * 420;
-  // Flache Spawn-Wiese
-  const s = Math.hypot(x, z);
-  if (s < 90) { const t = smooth(Math.min(1, s / 90)); h = 6 * (1 - t) + h * t; }
+  h -= Math.max(0, d / (WORLD.size * 0.5) - 0.72) * 420;
+  // Flache Spawn-Wiese mit weichem Übergang
+  if (d < 140) { const t = smooth(Math.min(1, d / 140)); h = 7 * (1 - t) + h * t; }
   return h;
 }
 

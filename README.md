@@ -41,21 +41,33 @@ Admin (`dranoelgaming`) im Chat: `/kick Name`, `/ban Name`, `/unban Name`, `/say
 
 ## Steuerung (Open World)
 
+Nur Ich-Perspektive.
+
 | Taste | Aktion |
 |---|---|
-| W / S | Gas / Bremse, rückwärts |
+| W / S | Gas / Bremse – S im Stand = Rückwärtsgang |
 | A / D | Lenken |
-| Shift | Galopp (Pferd) |
-| Leertaste | Handbremse |
+| Leertaste | Handbremse (Auto) / Springen (Pferd) |
+| Shift | Renngalopp (Pferd) |
 | F | Auto ↔ Pferd (nur im Stand) |
-| V | Kamera: Auto → 1st Person → 3rd Person |
+| R | Auto wieder aufrichten |
 | Maus (Klick ins Bild) | Umschauen |
 | T / Enter | Chat |
 | F2 | Admin-Panel (nur Admin) |
 
 Auf dem Tablet erscheinen Touch-Buttons; Wischen schaut sich um.
 
-**Automatische Kamera:** Fahren/Reiten = 1st Person (Cockpit/Sattel). Rückwärts, Sprung oder >2,5 s Stillstand = 3rd Person.
+## Physik
+
+`shared/vehicle.js` – Auto als Starrkörper: 4 Feder-Dämpfer-Räder, Stabilisatoren, Reifenmodell (vereinfachtes Pacejka) mit Reibungskreis, Gewichtsverlagerung, Motor mit Drehmomentkurve, 6-Gang-Automatik, Luftwiderstand, Überschlag/Aufsetzen. Haftung je nach Boden (Gras, Fels, Schnee, Sand, Wasser). Getestet in `test/vehicle.test.js` (0–100 km/h ≈ 6 s, Bremsweg 100–0 ≈ 37 m, ~0,9 g Querbeschleunigung).
+
+Pferd: Gangarten (Schritt, Trab, Galopp, Renngalopp) mit Trägheit, langsamer bergauf, zu steile Hänge gehen nicht, Springen.
+
+## Assets
+
+- Auto: „Car Concept“ aus den Khronos glTF Sample Assets (CC-BY 4.0), über `/ext/car.glb`
+- Bodentexturen und Rinde: Poly Haven (CC0), über `/ext/ph/...`
+- Externe Dateien laufen über den eigenen Server (Allowlist in `shared/assets.js`) und werden gecacht.
 
 ## Admin (`dranoelgaming`)
 
@@ -81,7 +93,7 @@ Der Name ist reserviert und nur mit Admin-Passwort nutzbar. Jede Admin-Aktion pr
 
 ## Online (Cloudflare)
 
-Live: **https://open-world.jonathanrontgen7.workers.dev**
+Live: **https://open-world.entityavodb.workers.dev** · Mountainbike: **https://open-world.entityavodb.workers.dev/bike/**
 
 - `worker/index.js` – Cloudflare Worker: liefert die Dateien aus, `/ws` geht an das Durable Object `GameRoom`, `/bike-ws` an `BikeRoom`
 - Im Durable Object läuft dieselbe Spiellogik (`server/game.js`) wie lokal; die Daten liegen in dessen SQLite-Speicher und bleiben dauerhaft erhalten
