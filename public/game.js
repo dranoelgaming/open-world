@@ -237,7 +237,7 @@ function buildCar(color) {
   }
   const sw = B.MeshBuilder.CreateTorus('steeringWheel', { diameter: 0.38, thickness: 0.035, tessellation: 20 }, scene);
   sw.material = dark; sw.parent = root; sw.position.set(-0.4, 1.05, 0.62); sw.rotation.x = -Math.PI / 2 + 0.45; parts.push(sw);
-  return { root, parts, wheels, steer, steeringWheel: sw, seat: new V3(-0.4, 1.32, -0.05), hideInFP: [], camDist: 8.5, camHeight: 2.6 };
+  return { root, parts, wheels, steer, steeringWheel: sw, seat: new V3(-0.4, 1.32, -0.05), hideInFP: parts.filter((m) => m.name === 'cabin' || m.name === 'roof'), camDist: 8.5, camHeight: 2.6 };
 }
 
 function buildHorse(color) {
@@ -322,7 +322,7 @@ const camPos = new V3(0, 10, -20);
 // Netzwerk
 // =====================================================================
 function connect() {
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name: $('name').value.trim(), color: $('color').value, password: $('pw').value }));
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
   ws.onclose = () => {
@@ -380,7 +380,7 @@ function startGame(m) {
   document.querySelectorAll('.admin-only').forEach((e) => (e.hidden = !isAdmin));
   if (world.motd) showAnnounce(world.motd);
   if (isAdmin) { fillAdminWorld(); addChat({ from: 'System', text: 'Admin-Rechte aktiv. F2 öffnet das Admin-Panel.', sys: true }); }
-  setInterval(() => send({ t: 'state', p: [me.x, me.y, me.z], r: [me.yaw, 0, 0], s: me.speed }), 66);
+  setInterval(() => send({ t: 'state', p: [me.x, me.y, me.z], r: [me.yaw, 0, 0], s: me.speed }), 100);
 }
 
 function addRemote(p) {
@@ -502,7 +502,10 @@ function updateMe(dt) {
   if (handbrake) me.speed -= Math.sign(me.speed) * Math.min(Math.abs(me.speed), 14 * dt);
   // Steigung bremst bergauf, beschleunigt bergab
   const f = new V3(Math.sin(me.yaw), 0, Math.cos(me.yaw));
-  me.speed += V3.Dot(me.normal, f) * 9.81 * 0.6 * dt * (me.mode === 'car' ? 1 : 0.4);
+  const slope = V3.Dot(me.normal, f);
+  me.speed += slope * 9.81 * 0.6 * dt * (me.mode === 'car' ? 1 : 0.4);
+  // Ohne Gas bleibt man an normalen Hängen stehen (Feststellbremse), nur an steilen rutscht man
+  if (!fwd && !back && Math.abs(me.speed) < 4 && Math.abs(slope) < 0.3) me.speed *= Math.max(0, 1 - dt * 5);
   me.speed = Math.max(-m.reverse * world.speedMultiplier, Math.min(maxV, me.speed));
   if (frozen) me.speed = 0;
 

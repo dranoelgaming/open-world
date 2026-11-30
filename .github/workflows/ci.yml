@@ -17,8 +17,29 @@ jobs:
       - run: npm ci
       - name: Syntax prüfen
         run: |
-          node --check server/index.js
-          node --check server/db.js
-          node --check public/game.js
+          for f in server/*.js worker/index.js public/game.js shared/world.js; do node --check "$f"; done
       - name: Server- und Datenbank-Tests
         run: npm test
+
+  deploy:
+    # Nach erfolgreichen Tests auf main automatisch zu Cloudflare deployen.
+    # Voraussetzung: Repo-Secret CLOUDFLARE_API_TOKEN (Settings → Secrets and variables → Actions).
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Deploy
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npm run deploy
+      - name: Hinweis
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "::notice::Kein CLOUDFLARE_API_TOKEN-Secret gesetzt – Deploy übersprungen."

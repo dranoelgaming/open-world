@@ -41,7 +41,8 @@ Der Name ist reserviert und nur mit Admin-Passwort nutzbar. Jede Admin-Aktion pr
 ## Aufbau
 
 - `shared/world.js` – deterministisches Terrain, Bäume, Fahrzeugwerte (Client + Server)
-- `server/index.js` – Express + WebSocket, 15 Hz Snapshots, Plausibilitätsprüfung der Bewegung, Admin-Befehle
+- `server/game.js` – Spiellogik: 15 Hz Snapshots, Plausibilitätsprüfung der Bewegung, Admin-Befehle
+- `server/store.js` – Datenbank (SQLite), `server/index.js` – lokaler Node-Server
 - `public/game.js` – Babylon.js: PBR, Himmel mit Tag/Nacht, Kaskadenschatten, Post-Processing, Fahrphysik, Interpolation, HUD, Chat, Admin-Panel
 
 ## Nächste Schritte
@@ -49,17 +50,21 @@ Der Name ist reserviert und nur mit Admin-Passwort nutzbar. Jede Admin-Aktion pr
 1. Echte 3D-Modelle (glTF) für Auto, Pferd, Reiter, Bäume statt Primitive
 2. Terrain-Texturen (PBR-Splatmaps) + Gras, Straßen, Dörfer
 3. Autoritative Server-Physik (Rapier) statt Plausibilitätsprüfung
-4. Bans/Einstellungen persistent speichern (SQLite)
-5. Hosting (z. B. Render, Railway, Fly.io) mit HTTPS
 
-## Online stellen (Render, kostenlos)
+## Online (Cloudflare)
 
-1. Repo auf GitHub pushen.
-2. Auf render.com mit GitHub anmelden → **New → Blueprint** → dieses Repo wählen (`render.yaml` wird erkannt).
-3. Bei `ADMIN_PASSWORD` ein eigenes, sicheres Passwort eintragen → **Apply**.
-4. Nach dem Build ist das Spiel unter `https://open-world-xxxx.onrender.com` erreichbar.
+Live: **https://open-world.jonathanrontgen7.workers.dev**
 
-Hinweis: Der Gratis-Plan schläft nach 15 Minuten ohne Besucher ein; der erste Aufruf dauert dann ca. 30–60 s. Für dauerhaftes Spielen den Starter-Plan nehmen. Alternativ läuft das `Dockerfile` auf Railway, Fly.io oder jedem VPS.
+- `worker/index.js` – Cloudflare Worker: liefert die Dateien aus, `/ws` geht an das Durable Object `GameRoom`
+- Im Durable Object läuft dieselbe Spiellogik (`server/game.js`) wie lokal; die Daten liegen in dessen SQLite-Speicher und bleiben dauerhaft erhalten
+- Babylon.js wird vom npm-CDN (jsdelivr) in genau der Version aus `package-lock.json` geladen
+- Admin-Passwort ist ein Cloudflare-Secret: `npx wrangler secret put ADMIN_PASSWORD`
+
+Deploy von Hand: `npm run deploy`. Automatisch per GitHub Actions bei jedem Push auf `main`, sobald im Repo das Secret `CLOUDFLARE_API_TOKEN` gesetzt ist.
+
+Lokal mit Cloudflare-Laufzeit testen: `.dev.vars` mit `ADMIN_PASSWORD=...` anlegen, dann `npm run dev:cf`.
+
+Free-Plan-Grenze: Durable Objects zählen eingehende WebSocket-Nachrichten (20 Nachrichten = 1 Request, 100.000 Requests/Tag gratis). Clients senden 10×/s – das reicht für mehrere Stunden Spielzeit am Tag mit kleinen Gruppen. Für tägliche Abende mit 20–30 Leuten den Workers-Paid-Plan (5 $/Monat) nehmen.
 
 ## Datenbank
 
@@ -69,7 +74,7 @@ Der Server speichert in SQLite (`data/game.db`, eingebaut in Node.js ≥ 22.13):
 - Bans
 - Spieler: letzte Position, Fahrzeug, Farbe, Spielzeit, gefahrene Strecke, Besuche
 
-Speicherort per `DATA_DIR` änderbar. **Auf Render** braucht es dafür eine Persistent Disk (Starter-Plan), Mount-Pfad z. B. `/var/data` und `DATA_DIR=/var/data` – im Gratis-Plan wird die Datenbank bei jedem Neustart geleert.
+Lokal liegt sie in `data/game.db` (per `DATA_DIR` änderbar), auf Cloudflare im SQLite-Speicher des Durable Objects. Beide nutzen denselben Code (`server/store.js`).
 
 ## GitHub Actions
 
