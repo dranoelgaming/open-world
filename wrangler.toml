@@ -1,7 +1,6 @@
 name = "open-world"
 main = "worker/index.js"
 compatibility_date = "2025-09-01"
-account_id = "c4226f43b8ce6e4807c01155ea24a120"
 workers_dev = true
 preview_urls = false
 

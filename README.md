@@ -93,7 +93,7 @@ Der Name ist reserviert und nur mit Admin-Passwort nutzbar. Jede Admin-Aktion pr
 
 ## Online (Cloudflare)
 
-Live: **https://open-world.entityavodb.workers.dev** · Mountainbike: **https://open-world.entityavodb.workers.dev/bike/**
+Live: `https://open-world.<deine-subdomain>.workers.dev`, Mountainbike unter `/bike/`. Die Subdomain steht im Cloudflare-Dashboard unter Workers & Pages. Das Cloudflare-Konto ergibt sich aus dem Schlüssel `CLOUDFLARE_API_TOKEN` (in `wrangler.toml` ist kein Konto fest eingetragen).
 
 - `worker/index.js` – Cloudflare Worker: liefert die Dateien aus, `/ws` geht an das Durable Object `GameRoom`, `/bike-ws` an `BikeRoom`
 - Im Durable Object läuft dieselbe Spiellogik (`server/game.js`) wie lokal; die Daten liegen in dessen SQLite-Speicher und bleiben dauerhaft erhalten
