@@ -16,6 +16,7 @@ function startServer() {
     env: { ...process.env, PORT: '0', DATA_DIR: dataDir, ADMIN_PASSWORD: PASSWORD },
   });
   return new Promise((resolve, reject) => {
+    running.add(proc); proc.on('exit', () => running.delete(proc));
     proc.stdout.on('data', (d) => { const m = /localhost:(\d+)/.exec(d); if (m) resolve({ proc, port: +m[1] }); });
     proc.on('exit', (c) => reject(new Error('Server beendet: ' + c)));
   });
@@ -29,18 +30,23 @@ async function join(port, name, password) {
   ws.on('message', (d) => inbox.push(JSON.parse(d)));
   await new Promise((r) => ws.on('open', r));
   ws.json = (m) => ws.send(JSON.stringify(m));
-  ws.wait = async (t, ms = 3000) => {
+  ws.wait = async (types, ms = 3000) => {
+    const list = [].concat(types);
     for (const end = Date.now() + ms; Date.now() < end; await sleep(20)) {
-      const i = inbox.findIndex((m) => m.t === t); if (i >= 0) return inbox.splice(i, 1)[0];
+      const i = inbox.findIndex((m) => list.includes(m.t)); if (i >= 0) return inbox.splice(i, 1)[0];
     }
-    throw new Error(`${name}: keine Nachricht "${t}"`);
+    throw new Error(`${name}: keine Nachricht "${list}"`);
   };
   ws.json({ t: 'join', name, password, color: '#123456' });
-  const first = await Promise.race([ws.wait('welcome'), ws.wait('error')]).catch(() => ws.wait('error'));
+  const first = await ws.wait(['welcome', 'error']);
   return { ws, first };
 }
 
-test('Daten überleben einen Server-Neustart', async () => {
+const running = new Set();
+process.on('exit', () => running.forEach((p) => p.kill('SIGKILL')));
+
+test('Daten überleben einen Server-Neustart', async (t) => {
+  t.after(() => running.forEach((p) => p.kill('SIGKILL')));
   let srv = await startServer();
 
   const bad = await join(srv.port, 'dranoelgaming', 'falsch');
