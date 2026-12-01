@@ -39,6 +39,40 @@ Unter **`/bike/`** (lokal http://localhost:3000/bike/) läuft ein eigenes Fahrra
 Auf Handy/Tablet: Regler links unten = lenken, Knöpfe rechts (BREMSE, ⬆, ↺, ↻, TRICKS, 🚶, 📷).
 Admin (`dranoelgaming`) im Chat: `/kick Name`, `/ban Name`, `/unban Name`, `/say Text`.
 
+## 👹 Monster Morph
+
+Unter **`/monster/`** (lokal http://localhost:3000/monster/) läuft ein 3D-Runner: Dein Monster rennt über einen Steindamm durch einen Lava-Canyon und verwandelt sich unterwegs.
+
+- **Wachsen:** DNA-Kugeln einsammeln, durch Tore laufen (`+15`, `×2`, aber auch `−10`, `÷2`) und kleinere Monster fressen. Zu starke Monster (rote Zahl) und Fallen (Stachelwalze, Pendelhammer, Bodenstacheln) kosten Masse
+- **Verwandeln:** Gen-Tore geben sichtbare Körperteile, und jede Stufe erhöht die Kraft um 20 %: Hörner, Stacheln, Krallen, Panzer, Schwanz, Flügel
+- **Boss:** Am Ende wartet ein Boss mit eigenem Namen in einer Arena mit Feuerschalen. Der Kampf läuft automatisch; wer schnell tippt (Leertaste/Klick), schlägt öfter zu. Leuchtet der Boss orange, holt er zum schweren Schlag aus: rechtzeitig wischen (oder A/D) = ausweichen und kontern
+- **Stimmungen:** Die Level wechseln zwischen Abendrot, Aschesturm, Mondnacht und Glutmittag (Licht, Himmel, Nebel, Lava-Glut)
+- **Fortschritt:** Unendlich viele Level (die Stärke des Bosses wird pro Level aus der bestmöglichen Route berechnet), Münzen, Labor-Upgrades, Kraft-Rekord und neue Monster ab Level 3, 6 und 10. Der Spielstand liegt im Browser (localStorage)
+- **Ton:** Trommel-Rhythmus (im Boss-Kampf schneller), Brüllen, Treffer und Schritte, alles synthetisch per WebAudio; 🔊-Knopf oben rechts schaltet stumm. Auf dem Handy vibriert es bei Treffern
+- **Grafik:** prozedurale Monster mit Schuppenhaut (Voronoi-Normalmap, Clearcoat), Poly-Haven-Felstexturen, glühende Lava mit Bloom, weiche Schatten, ACES-Tonemapping, SSAO auf „Ultra“. Töne werden synthetisch erzeugt (WebAudio)
+- Regeln und Streckenerzeugung stehen in `shared/monster.js` (getestet in `test/monster.test.js`), Grafik und Spielablauf in `public/monster/monster.js`
+
+### 🌐 Online-Rennen (Multiplayer)
+
+Im Menü Namen eingeben und **„Online-Rennen“** drücken:
+
+- **Lobby:** Bis zu 6 Spieler pro Rennen. Sobald zwei da sind, läuft ein Countdown von 12 Sekunden, bei vollem Raum sind es nur noch 3 Sekunden
+- **Rennen:** Alle laufen dieselbe Strecke (passend zum mittleren Level der Spieler) und sehen die anderen Monster live, mit Namen, Kraft, Verwandlungen und Animationen. Oben rechts steht die Live-Rangliste
+- **Gleiche Chancen:** Online zählen keine Labor-Upgrades. Der Server prüft Tempo, Gene und Kraft (höchstens das, was die beste Route hergibt)
+- **Sieg:** Wer im Ziel die meiste Kraft hat, gewinnt. Ausgeschiedene landen hinter allen, die das Ziel erreicht haben. 25 Sekunden nach dem Ersten wird gewertet
+- **Belohnung & Bestenliste:** Münzen je nach Platz (80/50/30/15). Siege, Podestplätze und die beste Kraft werden dauerhaft gespeichert (SQLite: `data/monster.db` bzw. Durable Object `MonsterRoom`)
+- **Chat:** 💬 unten rechts oder Enter. Mit 👥 öffnet sich die Liste aller Spieler, die gerade online sind
+- **Münzen verschenken:** In der Spielerliste auf 🎁 tippen oder im Chat `/gift Name 50` schreiben. Erlaubt sind höchstens 500 pro Geschenk und 1000 pro Tag, weil die Münzen im Browser liegen. Spieler, die gerade offline sind, bekommen das Geschenk beim nächsten Login
+- **Admin (`dranoelgaming`, mit Passwort):** In der Spielerliste gibt es 👢 Kicken und ⛔ Bannen, außerdem Entbannen, Bann-Liste und 📢 Durchsage. Im Chat gehen `/kick Name`, `/ban Name`, `/unban Name`, `/bans`, `/say Text` und `/coins Name Anzahl` (Münzen ohne Limit). Banns werden dauerhaft gespeichert
+- Server-Logik: `server/monster.js` (Transport-unabhängig), Test: `test/monsterServer.test.js`
+
+| Eingabe | Aktion |
+|---|---|
+| Maus/Finger ziehen, A/D, ←/→ | nach links/rechts laufen |
+| Leertaste, Klick, Tippen | im Boss-Kampf zuschlagen |
+| Wischen, A/D (im Kampf) | dem schweren Schlag ausweichen |
+| ⏸, Esc, P | Pause (auch automatisch beim Verlassen des Tabs) |
+
 ## Steuerung (Open World)
 
 Nur Ich-Perspektive.

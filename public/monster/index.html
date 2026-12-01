@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#120806">
+  <title>Monster Morph</title>
+  <link rel="stylesheet" href="/monster/style.css">
+  <script src="/lib/babylonjs/babylon.js"></script>
+  <script src="/lib/babylonjs-materials/babylonjs.materials.min.js"></script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- Hauptmenü -->
+  <div id="menu" class="screen">
+    <div class="card">
+      <h1>MONSTER <span>MORPH</span></h1>
+      <p class="sub">Wachse. Verwandle dich. Besiege den Boss.</p>
+      <div class="stats"><div><small>Level</small><b id="mLevel">1</b></div><div><small>Münzen</small><b id="mCoins">0</b></div><div><small>Rekord</small><b id="mBest">0</b></div></div>
+      <h3>Dein Monster</h3>
+      <div id="skins" class="skins"></div>
+      <h3>Labor</h3>
+      <div id="shop" class="shop"></div>
+      <label>Grafik
+        <select id="quality"><option value="high">Ultra</option><option value="medium">Mittel</option><option value="low">Niedrig</option></select>
+      </label>
+      <button id="play" class="big">Lade …</button>
+      <h3>Online gegen andere</h3>
+      <label>Name <input id="mpName" maxlength="16" autocomplete="off" placeholder="z. B. Leo_99"></label>
+      <label id="mpPwRow" hidden>Passwort <input id="mpPw" type="password"></label>
+      <button id="online" class="big alt">🌐 Online-Rennen</button>
+      <p id="mpErr" class="err"></p>
+      <p class="hint kbd-only">Steuern: Maus ziehen oder A/D · Boss-Kampf: Leertaste/Klick hämmern</p>
+      <p class="hint touch-only">Steuern: Finger nach links/rechts ziehen · Boss-Kampf: schnell tippen</p>
+      <p class="hint"><a href="/">← Open World</a> · <a href="/bike/">Mountainbike 3D</a></p>
+    </div>
+  </div>
+
+  <!-- Online-Lobby -->
+  <div id="lobby" class="screen dim" hidden>
+    <div class="card">
+      <h1>🌐 ONLINE-<span>RENNEN</span></h1>
+      <p id="lobbyInfo" class="sub">Verbinde …</p>
+      <div id="lobbyList" class="plist"></div>
+      <p class="hint">Bis zu 6 Monster laufen dieselbe Strecke. Wer im Ziel die meiste Kraft hat, gewinnt. Online zählen keine Labor-Upgrades – alle starten gleich stark.</p>
+      <h3>Bestenliste (Siege)</h3>
+      <div id="boardList" class="plist small"></div>
+      <button id="lobbyCancel" class="ghost">Abbrechen</button>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" hidden>
+    <div id="progress"><div id="progressFill"></div><span id="lvlTag">Level 1</span></div>
+    <button id="mute" aria-label="Ton an/aus">🔊</button>
+    <button id="pauseBtn" aria-label="Pause">⏸</button>
+    <div id="pause" hidden><b>PAUSE</b><small>Tippen zum Weiterspielen</small></div>
+    <div id="powerBox"><small>KRAFT</small><b id="power">0</b></div>
+    <div id="genes"></div>
+    <div id="ranking" hidden></div>
+    <div id="popup"></div>
+    <div id="fight" hidden>
+      <div class="bar"><span>DU</span><div><i id="hpP"></i></div><b id="hpPn"></b></div>
+      <div class="bar boss"><span>BOSS</span><div><i id="hpB"></i></div><b id="hpBn"></b></div>
+    </div>
+    <div id="tapHint" hidden>TIPPEN!</div>
+  </div>
+
+  <!-- Ergebnis -->
+  <div id="result" class="screen dim" hidden>
+    <div class="card">
+      <h1 id="resTitle"></h1>
+      <p id="resText" class="sub"></p>
+      <button id="resNext" class="big"></button>
+      <button id="resMenu" class="ghost">Menü</button>
+    </div>
+  </div>
+
+  <!-- Online: Chat, Spielerliste, Geschenke, Admin -->
+  <div id="social" hidden>
+    <div id="chatLog"></div>
+    <div id="chatBar">
+      <button id="chatBtn" title="Chat (Enter)">💬</button>
+      <button id="peopleBtn" title="Spieler online">👥 <span id="onlineCount">0</span></button>
+      <form id="chatRow" hidden><input id="chatInput" maxlength="200" autocomplete="off" placeholder="Nachricht … (/gift Name 50)"><button>➤</button></form>
+    </div>
+    <div id="people" hidden>
+      <div class="phead"><b>Spieler online</b><button id="peopleClose" class="ghost">✕</button></div>
+      <div id="peopleList" class="plist"></div>
+      <form id="giftForm" hidden>
+        <span id="giftTo"></span>
+        <input id="giftAmount" type="number" min="1" max="500" value="50" inputmode="numeric">
+        <button>🎁 Schenken</button>
+      </form>
+      <p id="giftInfo" class="hint"></p>
+      <div id="adminBox" hidden>
+        <b>👑 Admin</b>
+        <div class="row"><input id="adminName" placeholder="Name"><button type="button" data-cmd="unban" class="ghost">Entbannen</button><button type="button" data-cmd="bans" class="ghost">Bann-Liste</button></div>
+        <div class="row"><input id="adminSay" placeholder="Durchsage an alle"><button type="button" data-cmd="say" class="ghost">📢</button></div>
+      </div>
+    </div>
+  </div>
+  <div id="announce" hidden></div>
+
+  <script type="module" src="/monster/monster.js"></script>
+</body>
+</html>

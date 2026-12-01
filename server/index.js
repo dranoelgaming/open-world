@@ -6,9 +6,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { ADMIN_NAME } from '../shared/world.js';
-import { openDb, openBikeDb } from './db.js';
+import { openDb, openBikeDb, openMonsterDb } from './db.js';
 import { createGame } from './game.js';
 import { createBikeGame } from './bike.js';
+import { createMonsterGame } from './monster.js';
 import { externalAssetUrl } from '../shared/assets.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,6 +17,7 @@ const PORT = Number(process.env.PORT || 3000);
 const dataDir = process.env.DATA_DIR || path.join(root, 'data');
 const store = openDb(dataDir);
 const bikeStore = openBikeDb(dataDir);
+const monsterStore = openMonsterDb(dataDir);
 
 let adminPassword = process.env.ADMIN_PASSWORD;
 if (!adminPassword) {
@@ -24,6 +26,7 @@ if (!adminPassword) {
 }
 const game = createGame({ store, adminPassword });
 const bike = createBikeGame({ store: bikeStore, adminPassword });
+const monster = createMonsterGame({ store: monsterStore, adminPassword, fast: process.env.MM_FAST === '1' });
 
 const app = express();
 app.get('/health', (_req, res) => res.send('ok'));
@@ -50,10 +53,11 @@ app.get(/^\/ext\/(.+)$/, async (req, res) => {
 });
 
 const server = http.createServer(app);
-// /bike-ws -> Mountainbike 3D, alles andere -> Open World
+// /bike-ws -> Mountainbike 3D, /monster-ws -> Monster Morph, alles andere -> Open World
 const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 server.on('upgrade', (req, socket, head) => {
-  const target = new URL(req.url, 'http://x').pathname === '/bike-ws' ? bike : game;
+  const p = new URL(req.url, 'http://x').pathname;
+  const target = p === '/bike-ws' ? bike : p === '/monster-ws' ? monster : game;
   wss.handleUpgrade(req, socket, head, (ws) => {
     const c = target.connect({
       send: (s) => ws.readyState === 1 && ws.send(s),
@@ -64,7 +68,7 @@ server.on('upgrade', (req, socket, head) => {
   });
 });
 
-function shutdown() { game.stop(); bike.stop(); store.close(); bikeStore.close(); process.exit(0); }
+function shutdown() { game.stop(); bike.stop(); monster.stop(); store.close(); bikeStore.close(); monsterStore.close(); process.exit(0); }
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 
