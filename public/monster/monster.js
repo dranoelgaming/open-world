@@ -257,10 +257,10 @@ membraneMat.bumpTexture = skinTex.nrm;
 
 const hex = (h) => C3.FromHexString(h).toLinearSpace();
 const SKINS = [
-  { name: 'Sumpf-Echse', base: hex('#4f6b2c'), back: hex('#1c2a12'), belly: hex('#c9b27c'), stripe: 0.55, eye: new C3(1, 0.62, 0.08), preview: '#4f6b2c' },
-  { name: 'Lava-Bestie', base: hex('#7a2412'), back: hex('#1e0806'), belly: hex('#d68a4a'), stripe: 0.7, eye: new C3(1, 0.28, 0.02), preview: '#a3341a' },
-  { name: 'Eis-Titan', base: hex('#5d7f98'), back: hex('#1a2a3c'), belly: hex('#dfe8ee'), stripe: 0.45, eye: new C3(0.25, 0.75, 1), preview: '#7fa6c4' },
-  { name: 'Schatten', base: hex('#3c2a4e'), back: hex('#0c0812'), belly: hex('#8e7a9a'), stripe: 0.6, eye: new C3(0.85, 0.2, 1), preview: '#5a3e74' },
+  { name: 'Sumpf-Echse', unlock: 1, base: hex('#4f6b2c'), back: hex('#1c2a12'), belly: hex('#c9b27c'), stripe: 0.55, eye: new C3(1, 0.62, 0.08), preview: '#4f6b2c' },
+  { name: 'Lava-Bestie', unlock: 3, base: hex('#7a2412'), back: hex('#1e0806'), belly: hex('#d68a4a'), stripe: 0.7, eye: new C3(1, 0.28, 0.02), preview: '#a3341a' },
+  { name: 'Eis-Titan', unlock: 6, base: hex('#5d7f98'), back: hex('#1a2a3c'), belly: hex('#dfe8ee'), stripe: 0.45, eye: new C3(0.25, 0.75, 1), preview: '#7fa6c4' },
+  { name: 'Schatten', unlock: 10, base: hex('#3c2a4e'), back: hex('#0c0812'), belly: hex('#8e7a9a'), stripe: 0.6, eye: new C3(0.85, 0.2, 1), preview: '#5a3e74' },
 ];
 const eyeMats = SKINS.map((s, i) => {
   const m = pbr('eye' + i, s.eye, 0.15, 0, { emissiveColor: s.eye, emissiveIntensity: 3.2 });
@@ -1097,7 +1097,7 @@ const pPower = () => power(player.mass, player.genes);
 function setupLevel() {
   if (level) for (const ev of level.events) { despawnEvent(ev); if (ev.pre) { ev.pre.dispose(); ev.pre = null; } }
   if (boss) { boss.mon.dispose(); boss.label?.dispose(); boss = null; }
-  level = makeLevel(save.level);
+  level = makeLevel(save.level); fight = null;
   applyTheme(THEMES[(save.level - 1) % THEMES.length]);
   buildLevelGeometry(level.length);
   for (const ev of level.events) if (ev.type === 'enemy') ev.pre = buildEnemy(ev);
@@ -1154,7 +1154,11 @@ function updateGenesHud() {
 }
 function renderMenu() {
   $('mLevel').textContent = save.level; $('mCoins').textContent = save.coins;
-  $('skins').innerHTML = SKINS.map((s, i) => `<button data-i="${i}" class="${i === save.skin ? 'sel' : ''}"><i style="background:${s.preview}"></i>${s.name}</button>`).join('');
+  $('mBest').textContent = save.best || 0;
+  $('skins').innerHTML = SKINS.map((s, i) => {
+    const locked = save.level < s.unlock;
+    return `<button data-i="${i}" class="${i === save.skin ? 'sel' : ''}" ${locked ? 'disabled' : ''}><i style="background:${locked ? '#333' : s.preview}">${locked ? '🔒' : ''}</i>${locked ? 'ab Level ' + s.unlock : s.name}</button>`;
+  }).join('');
   $('shop').innerHTML = Object.entries(UPGRADES).map(([k, u]) => {
     const lv = save.up[k], max = lv >= u.max, cost = upgradeCost(k, lv);
     return `<div class="item"><div><b>${u.name}</b> <small>${u.desc} · Stufe ${lv}/${u.max}</small></div><button data-k="${k}" ${max || save.coins < cost ? 'disabled' : ''}>${max ? 'MAX' : '🪙 ' + cost}</button></div>`;
@@ -1162,7 +1166,7 @@ function renderMenu() {
   $('quality').value = Q;
 }
 $('skins').addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
   save.skin = +b.dataset.i; persist(); renderMenu();
   makePlayerMonster(); player.mon.roar(1); initAudio(); sfx.roar(1);
 });
@@ -1225,6 +1229,7 @@ function changeMass(newMass, reason) {
   const before = pPower();
   player.mass = Math.max(0, newMass);
   const after = pPower();
+  player.peak = Math.max(player.peak || 0, after);
   if (after > before) bump('up'); else if (after < before) bump('down');
   if (player.mass < 2 && state === 'run') lose(reason || 'Zu schwach!');
 }
@@ -1456,13 +1461,18 @@ function updateEnd(dt) {
   const loser = outcome === 'win' ? boss.mon : outcome === 'lose' ? player.mon : outcome === 'dead' ? player.mon : null;
   if (loser) loser.fall = Math.min(1, loser.fall + dt * 1.4);
   if (endTimer > 2.6 && $('result').hidden) {
+    const peak = Math.max(player.peak || 0, fight?.maxP || 0);
+    if (peak > (save.best || 0)) save.best = peak;
+    persist();
     $('fight').hidden = true;
     const P = pPower();
     if (outcome === 'win') {
       const coins = coinsFor(save.level, P);
-      save.coins += coins; save.level++; persist();
+      save.coins += coins; save.level++;
+      const unlocked = SKINS.find((s) => s.unlock === save.level);
+      persist();
       $('resTitle').textContent = '🏆 SIEG!';
-      $('resText').innerHTML = `${boss.name} besiegt!<br>Deine Kraft ${P} gegen ${boss.power}<br>+${coins} 🪙 Münzen`;
+      $('resText').innerHTML = `${boss.name} besiegt!<br>Deine Kraft ${P} gegen ${boss.power}<br>+${coins} 🪙 Münzen${unlocked ? `<br><b>🔓 Neues Monster: ${unlocked.name}</b>` : ''}`;
       $('resNext').textContent = `Weiter zu Level ${save.level}`;
     } else {
       $('resTitle').textContent = outcome === 'dead' ? '💀 ' + outcome_text : '💀 NIEDERLAGE';
