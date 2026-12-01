@@ -1271,6 +1271,7 @@ function updateRun(dt) {
       const good = isGood(eff);
       if (geneChanged) {
         p.mon.setGenes(p.genes); p.mon.pop = 0.35; p.mon.roar(1.1); sfx.roar(p.size); updateGenesHud();
+        slowmo = 0.25; zoom = 1; p.mon.setFlash(true, new C3(1, 0.75, 0.2)); setTimeout(() => player?.mon.setFlash(false), 450);
         popup(`${GENES[eff.g].icon} ${GENES[eff.g].name}!`, 'gene', `Kraft ×${(1 + GENE_KEYS.reduce((s, g) => s + p.genes[g], 0) * 0.2).toFixed(1)}`);
         burst(new V3(p.x, p.size * 1.4, p.z + 1), new B.Color4(1, 0.8, 0.2, 1), new B.Color4(1, 0.4, 0.05, 1), 90, 9, 0.45, -4);
       } else {
@@ -1280,11 +1281,12 @@ function updateRun(dt) {
       }
     }
     if (ev.type === 'gates' && o.passed) {
-      o.passT += dt;
+      o.passT += dt / slowmo;
       for (const side of ['left', 'right']) {
         const pn = o.panels[side];
-        if (side === o.passed) { pn.mat.alpha = Math.max(0, 1 - o.passT * 2); pn.panel.scaling.set(1 + o.passT, 1 + o.passT * 0.4, 1); }
-        else pn.mat.alpha = Math.max(0, 1 - o.passT * 1.2);
+        if (side === o.passed) { pn.mat.alpha = Math.max(0, 1 - o.passT * 5); pn.panel.scaling.set(1 + o.passT * 2, 1 + o.passT, 1); }
+        else pn.mat.alpha = Math.max(0, 1 - o.passT * 3);
+        pn.panel.isVisible = pn.mat.alpha > 0.01;
       }
     }
     if (ev.type === 'orbs') {
@@ -1310,7 +1312,7 @@ function updateRun(dt) {
         if (Math.abs(d) < r + mon.radius * 0.8 && Math.abs(ev.x - p.x) < r + mon.radius) {
           const res = eatResult(P, ev.power, p.mass);
           if (res.win) {
-            o.state = 'eaten'; o.t = 0; p.mon.attack(); sfx.chomp(); changeMass(res.mass);
+            o.state = 'eaten'; o.t = 0; p.mon.attack(); sfx.chomp(); changeMass(res.mass); slowmo = Math.min(slowmo, 0.55);
             popup(`+${Math.round(ev.power * 0.3)}`, 'good', 'Gefressen!');
             burst(mon.root.position.add(new V3(0, mon.size, 0)), new B.Color4(1, 0.6, 0.2, 1), new B.Color4(0.6, 0.1, 0.05, 1), 70, 7, 0.4, -9);
           } else {
@@ -1494,7 +1496,8 @@ function updateCamera(dt) {
     pos = new V3(p.x + Math.sin(a) * d, 1.2 + s * 1.3, p.z + Math.cos(a) * d);
     look = new V3(p.x, s * 1.35, p.z);
   } else if (state === 'run' || outcome === 'dead') {
-    pos = new V3(p.x * 0.5, 3.6 + s * 3.0, p.z - 6.5 - s * 3.4);
+    const zk = 1 - smooth(0, 1, zoom) * 0.25;
+    pos = new V3(p.x * 0.5 + zoom * 1.5, (3.6 + s * 3.0) * zk, p.z - (6.5 + s * 3.4) * zk);
     look = new V3(p.x * 0.75, s * 1.0, p.z + 9);
   } else {
     const bz = boss.mon.root.position.z, mid = new V3(0, 0, (p.z + bz) / 2);
@@ -1513,8 +1516,12 @@ function updateCamera(dt) {
 
 let hwScale = engine.getHardwareScalingLevel(), perfT = 0;
 const maxScale = Math.max(1.5, hwScale * 2);
+let slowmo = 1, zoom = 0;
 function frame() {
-  const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
+  const rdt = Math.min(0.05, engine.getDeltaTime() / 1000);
+  slowmo = Math.min(1, slowmo + rdt * 1.4);
+  zoom = Math.max(0, zoom - rdt * 0.9);
+  const dt = rdt * slowmo;
   T += dt;
   const portrait = engine.getRenderHeight() > engine.getRenderWidth() * 1.05;
   camera.fovMode = portrait ? B.Camera.FOVMODE_HORIZONTAL_FIXED : B.Camera.FOVMODE_VERTICAL_FIXED;
@@ -1570,7 +1577,7 @@ if (location.search.includes('debug')) window.mm = {
   get state() { return state; }, get player() { return player; }, get level() { return level; }, get boss() { return boss; }, get fight() { return fight; },
   setGenes(g) { player.genes = { ...player.genes, ...g }; player.mon.setGenes(player.genes); updateGenesHud(); },
   setMass(m) { player.mass = m; player.size = sizeOf(m); }, jump(z) { player.z = z; }, attack: () => playerAttack(),
-  T: (t) => (T = t), scene, setup: () => setupLevel(),
+  T: (t) => (T = t), scene, setup: () => setupLevel(), steer: (x) => { input.tx = x; player.x = x; },
 };
 
 // =====================================================================
