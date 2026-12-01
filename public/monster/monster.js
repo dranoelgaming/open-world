@@ -766,13 +766,14 @@ function tone(t0, f0, f1, dur, peak, type = 'sine') {
   const o = AC.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
   const g = AC.createGain(); env(g, t0, 0.008, peak, dur); o.connect(g).connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
 }
+const buzz = (ms) => { try { if (isTouch && navigator.vibrate) navigator.vibrate(ms); } catch {} };
 const sfx = {
   step(size) { if (!AC) return; const t = AC.currentTime; tone(t, 90 / Math.sqrt(size), 40, 0.18, 0.25 * Math.min(1.5, size)); noise(t, 0.12, 300, 1, 0.15); },
   orb() { if (!AC) return; const t = AC.currentTime; tone(t, 700 + Math.random() * 200, 1500, 0.15, 0.12, 'triangle'); },
   good() { if (!AC) return; const t = AC.currentTime; [523, 659, 784, 1046].forEach((f, i) => tone(t + i * 0.06, f, f * 1.01, 0.3, 0.12, 'triangle')); },
   bad() { if (!AC) return; const t = AC.currentTime; tone(t, 220, 80, 0.45, 0.2, 'sawtooth'); noise(t, 0.3, 500, 2, 0.2); },
-  hit() { if (!AC) return; const t = AC.currentTime; tone(t, 120, 35, 0.3, 0.5); noise(t, 0.25, 1400, 0.8, 0.45); },
-  chomp() { if (!AC) return; const t = AC.currentTime; noise(t, 0.08, 900, 2, 0.4, 'bandpass'); noise(t + 0.09, 0.1, 600, 2, 0.4, 'bandpass'); tone(t, 140, 60, 0.2, 0.3); },
+  hit() { buzz(40); if (!AC) return; const t = AC.currentTime; tone(t, 120, 35, 0.3, 0.5); noise(t, 0.25, 1400, 0.8, 0.45); },
+  chomp() { buzz(20); if (!AC) return; const t = AC.currentTime; noise(t, 0.08, 900, 2, 0.4, 'bandpass'); noise(t + 0.09, 0.1, 600, 2, 0.4, 'bandpass'); tone(t, 140, 60, 0.2, 0.3); },
   roar(size = 1) {
     if (!AC) return; const t = AC.currentTime, base = 110 / Math.sqrt(size);
     const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(base * 0.8, t); o.frequency.linearRampToValueAtTime(base * 1.3, t + 0.3); o.frequency.linearRampToValueAtTime(base * 0.6, t + 1.3);
@@ -1079,6 +1080,7 @@ function setupLevel() {
   if (level) for (const ev of level.events) { despawnEvent(ev); if (ev.pre) { ev.pre.dispose(); ev.pre = null; } }
   if (boss) { boss.mon.dispose(); boss.label?.dispose(); boss = null; }
   level = makeLevel(save.level);
+  applyTheme(THEMES[(save.level - 1) % THEMES.length]);
   buildLevelGeometry(level.length);
   for (const ev of level.events) if (ev.type === 'enemy') ev.pre = buildEnemy(ev);
   makePlayerMonster();
@@ -1088,11 +1090,37 @@ function setupLevel() {
   const bmass = massForPower(level.boss.power, level.boss.genes);
   bm.setSize(sizeOf(bmass) * 1.3);
   bm.root.position.set(0, 0, arena.c + 4); bm.root.rotation.y = Math.PI;
-  boss = { mon: bm, power: level.boss.power, label: labelPlane(String(level.boss.power), '#ff6a4a', 3.2) };
+  boss = { mon: bm, power: level.boss.power, name: bossName(save.level), label: labelPlane(String(level.boss.power), '#ff6a4a', 3.2) };
   boss.label.plane.position.set(0, bm.size * 2.7 + 1.2, arena.c + 4);
-  $('lvlTag').textContent = `Level ${save.level}`;
+  $('lvlTag').textContent = `Level ${save.level} · ${theme.name}`;
   updateGenesHud();
 }
+
+// =====================================================================
+// Stimmungen pro Level (Licht, Himmel, Nebel, Lava)
+// =====================================================================
+const THEMES = [
+  { name: 'Abendrot', dir: [-0.82, -0.48, 0.32], sun: [1, 0.8, 0.6], sunI: 2.9, sky: [9, 3.2, 0.012, 0.55], skySun: null, fog: [0.42, 0.24, 0.16], dens: 0.0075, hemi: [0.62, 0.66, 0.85], hemiI: 0.5, ground: [0.75, 0.3, 0.1], lava: 3.2, exp: 1.2, embers: 1 },
+  { name: 'Aschesturm', dir: [-0.55, -0.4, 0.73], sun: [1, 0.55, 0.3], sunI: 1.9, sky: [20, 4, 0.03, 0.3], skySun: null, fog: [0.26, 0.17, 0.14], dens: 0.017, hemi: [0.5, 0.42, 0.4], hemiI: 0.6, ground: [0.8, 0.25, 0.06], lava: 4, exp: 1.6, embers: 2.2 },
+  { name: 'Mondnacht', dir: [0.45, -0.62, 0.64], sun: [0.55, 0.65, 1], sunI: 1.1, sky: [2, 0.3, 0.003, 0.05], skySun: [0, -0.15, 1], fog: [0.07, 0.05, 0.09], dens: 0.009, hemi: [0.3, 0.35, 0.6], hemiI: 0.5, ground: [0.9, 0.3, 0.08], lava: 4.6, exp: 1.95, embers: 1.4 },
+  { name: 'Glutmittag', dir: [-0.35, -0.88, 0.32], sun: [1, 0.93, 0.84], sunI: 3.3, sky: [6, 1.8, 0.006, 0.85], skySun: null, fog: [0.62, 0.44, 0.33], dens: 0.0055, hemi: [0.7, 0.75, 0.9], hemiI: 0.55, ground: [0.6, 0.3, 0.15], lava: 2.6, exp: 1.05, embers: 0.6 },
+];
+let theme = THEMES[0];
+function applyTheme(t) {
+  theme = t;
+  SUN_DIR.set(...t.dir).normalize(); sun.direction.copyFrom(SUN_DIR);
+  sun.diffuse.set(...t.sun); sun.intensity = t.sunI;
+  [sky.turbidity, sky.rayleigh, sky.mieCoefficient, sky.luminance] = t.sky;
+  sky.sunPosition = (t.skySun ? new V3(...t.skySun) : SUN_DIR.scale(-1)).scale(100);
+  scene.fogColor.set(...t.fog); scene.fogDensity = t.dens;
+  hemi.diffuse.set(...t.hemi); hemi.intensity = t.hemiI; hemi.groundColor.set(...t.ground);
+  pipeline.imageProcessing.exposure = t.exp;
+  embers.emitRate = embers.getCapacity() / 4.5 * Math.min(1, t.embers); embers.maxSize = 0.16 * Math.max(1, t.embers * 0.8);
+  probe.cubeTexture.resetRefreshCounter();
+}
+const BOSS_A = ['Gor', 'Brak', 'Zul', 'Mor', 'Kra', 'Thar', 'Vex', 'Grom', 'Skal', 'Drau'];
+const BOSS_B = ['gath', 'zor', 'mok', 'rax', 'thul', 'nox', 'grim', 'ven', 'dak'];
+const bossName = (lv) => BOSS_A[Math.floor(hash3(lv, 1, 2) * BOSS_A.length)] + BOSS_B[Math.floor(hash3(lv, 3, 4) * BOSS_B.length)];
 
 // =====================================================================
 // HUD & Menü
@@ -1281,7 +1309,7 @@ function updateRun(dt) {
   }
 
   if (p.z >= level.length) {
-    state = 'arena'; popup('BOSS!', 'bad', `Kraft ${boss.power}`);
+    state = 'arena'; popup(boss.name.toUpperCase(), 'bad', `Boss · Kraft ${boss.power}`);
     boss.mon.roar(1.6); sfx.roar(boss.mon.size);
     for (const l of arena.lights) l.intensity = 60;
   }
@@ -1373,11 +1401,11 @@ function updateEnd(dt) {
       const coins = coinsFor(save.level, P);
       save.coins += coins; save.level++; persist();
       $('resTitle').textContent = '🏆 SIEG!';
-      $('resText').innerHTML = `Deine Kraft ${P} gegen Boss ${boss.power}<br>+${coins} 🪙 Münzen`;
+      $('resText').innerHTML = `${boss.name} besiegt!<br>Deine Kraft ${P} gegen ${boss.power}<br>+${coins} 🪙 Münzen`;
       $('resNext').textContent = `Weiter zu Level ${save.level}`;
     } else {
       $('resTitle').textContent = outcome === 'dead' ? '💀 ' + outcome_text : '💀 NIEDERLAGE';
-      $('resText').innerHTML = outcome === 'dead' ? 'Weiche Fallen und zu starken Monstern aus.' : `Deine Kraft ${P} gegen Boss ${boss.power}<br>Tipp: mehr Gene sammeln und schneller tippen!`;
+      $('resText').innerHTML = outcome === 'dead' ? 'Weiche Fallen und zu starken Monstern aus.' : `${boss.name} war zu stark: ${P} gegen ${boss.power}<br>Tipp: mehr Gene sammeln und schneller tippen!`;
       $('resNext').textContent = 'Nochmal versuchen';
     }
     $('result').hidden = false;
@@ -1462,7 +1490,7 @@ function frame() {
   }
   if (arena) for (const l of arena.lights) if (l.intensity > 0) l.intensity = 55 + Math.sin(T * 13) * 6 + Math.sin(T * 7.3) * 5;
   lavaMat.emissiveTexture.uOffset = T * 0.004; lavaMat.albedoTexture.uOffset = T * 0.004;
-  lavaMat.emissiveIntensity = 3 + Math.sin(T * 0.8) * 0.4;
+  lavaMat.emissiveIntensity = theme.lava + Math.sin(T * 0.8) * 0.4;
   if (popupTimer > 0) { popupTimer -= dt; if (popupTimer <= 0) $('popup').className = ''; }
   scene.render();
 }
