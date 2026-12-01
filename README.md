@@ -57,6 +57,7 @@ Unter **`/monster/`** (lokal http://localhost:3000/monster/) läuft ein 3D-Runne
 | Maus/Finger ziehen, A/D, ←/→ | nach links/rechts laufen |
 | Leertaste, Klick, Tippen | im Boss-Kampf zuschlagen |
 | Wischen, A/D (im Kampf) | dem schweren Schlag ausweichen |
+| ⏸, Esc, P | Pause (auch automatisch beim Verlassen des Tabs) |
 
 ## Steuerung (Open World)
 

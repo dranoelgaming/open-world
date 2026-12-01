@@ -1553,8 +1553,18 @@ function updateCamera(dt) {
 
 let hwScale = engine.getHardwareScalingLevel(), perfT = 0;
 const maxScale = Math.max(1.5, hwScale * 2);
-let slowmo = 1, zoom = 0;
+let slowmo = 1, zoom = 0, paused = false;
+function setPaused(on) {
+  if (on && !['run', 'arena', 'fight'].includes(state)) return;
+  paused = on; $('pause').hidden = !on; $('pauseBtn').textContent = on ? '▶' : '⏸';
+  if (AC) on ? AC.suspend() : AC.resume();
+}
+$('pauseBtn').addEventListener('click', () => setPaused(!paused));
+$('pause').addEventListener('click', () => setPaused(false));
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
+addEventListener('keydown', (e) => { if (e.code === 'Escape' || e.code === 'KeyP') setPaused(!paused); });
 function frame() {
+  if (paused) { scene.render(); return; }
   const rdt = Math.min(0.05, engine.getDeltaTime() / 1000);
   slowmo = Math.min(1, slowmo + rdt * 1.4);
   zoom = Math.max(0, zoom - rdt * 0.9);

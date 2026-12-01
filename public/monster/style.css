@@ -70,3 +70,7 @@ body.touch .kbd-only, body:not(.touch) .touch-only { display: none; }
 }
 #popup small { white-space: normal; width: min(88vw, 520px); margin: 4px auto 0; }
 #mute { position: absolute; top: max(8px, env(safe-area-inset-top)); right: 10px; pointer-events: auto; background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 20px; padding: 6px 10px; border-radius: 10px; }
+#pauseBtn { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 10px; pointer-events: auto; background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 18px; padding: 6px 11px; border-radius: 10px; }
+#pause { position: fixed; inset: 0; pointer-events: auto; background: rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; z-index: 15; }
+#pause b { font-size: 48px; letter-spacing: 4px; }
+#pause small { color: #ffd2a8; font-size: 16px; }
