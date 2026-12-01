@@ -822,7 +822,7 @@ function buildWorld() {
     const inst = spire.createInstance('sp' + i);
     const side = i % 2 ? 1 : -1, h = 10 + r(i) * 26, w = 3 + r(i + 7) * 6;
     inst.position.set(side * (17 + r(i + 3) * 22), -9 + h / 2 - 2, -60 + r(i + 11) * (WORLD_LEN + 120));
-    inst.scaling.set(w, h, w * (0.7 + r(i + 5) * 0.6)); inst.rotation.y = r(i + 9) * 6;
+    inst.scaling.set(w, h, w * (0.7 + r(i + 5) * 0.6)); inst.rotation.y = r(i + 9) * 6; inst.freezeWorldMatrix();
   }
   addCaster(spire);
 }
@@ -871,7 +871,7 @@ function buildLevelGeometry(L) {
       const sc = 0.55 + h(1) * 0.9;
       inst.position.set(s * (TRACK_HALF + 0.55 + h(2) * 0.7), -0.25 + h(3) * 0.2, z + h(4));
       inst.scaling.set(sc * (0.8 + h(5) * 0.5), sc * (0.6 + h(6) * 0.5), sc);
-      inst.rotation.y = h(7) * 6.3; i++;
+      inst.rotation.y = h(7) * 6.3; inst.freezeWorldMatrix(); i++;
     }
   }
   buildArena(L);
@@ -998,10 +998,8 @@ function spawnEvent(ev) {
       return { ...p, mesh: m, taken: false };
     });
   } else if (ev.type === 'enemy') {
-    const mon = new Monster(ev.genes, ev.skin);
-    const mass = massForPower(ev.power, ev.genes);
-    mon.setSize(sizeOf(mass));
-    mon.root.position.set(ev.x, 0, ev.z); mon.root.rotation.y = Math.PI + (Math.random() - 0.5) * 0.3;
+    const mon = ev.pre || buildEnemy(ev);
+    ev.pre = null; mon.root.setEnabled(true);
     o.mon = mon; o.label = labelPlane(String(ev.power), '#fff');
     o.label.plane.position.set(ev.x, mon.size * 2.65 + 0.6, ev.z);
     o.state = 'idle'; o.labelState = '';
@@ -1041,6 +1039,15 @@ function spawnEvent(ev) {
   }
   ev.obj = o;
 }
+/** Gegner schon beim Level-Start bauen, damit es beim Laufen nicht ruckelt. */
+function buildEnemy(ev) {
+  const mon = new Monster(ev.genes, ev.skin);
+  mon.setSize(sizeOf(massForPower(ev.power, ev.genes)));
+  mon.root.position.set(ev.x, 0, ev.z); mon.root.rotation.y = Math.PI + (hash3(ev.z * 10, 3, 9) - 0.5) * 0.3;
+  mon.animate(0, 0);
+  mon.root.setEnabled(false);
+  return mon;
+}
 function despawnEvent(ev) {
   const o = ev.obj; if (!o) return;
   for (const m of o.meshes) disposeMesh(m);
@@ -1069,10 +1076,11 @@ function makePlayerMonster() {
 const pPower = () => power(player.mass, player.genes);
 
 function setupLevel() {
-  if (level) for (const ev of level.events) despawnEvent(ev);
+  if (level) for (const ev of level.events) { despawnEvent(ev); if (ev.pre) { ev.pre.dispose(); ev.pre = null; } }
   if (boss) { boss.mon.dispose(); boss.label?.dispose(); boss = null; }
   level = makeLevel(save.level);
   buildLevelGeometry(level.length);
+  for (const ev of level.events) if (ev.type === 'enemy') ev.pre = buildEnemy(ev);
   makePlayerMonster();
   player.z = 0; player.x = 0; input.tx = 0;
   // Boss steht schon in der Arena
@@ -1405,9 +1413,22 @@ function updateCamera(dt) {
   camera.setTarget(camLook);
 }
 
+let hwScale = engine.getHardwareScalingLevel(), perfT = 0;
+const maxScale = Math.max(1.5, hwScale * 2);
 function frame() {
   const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
   T += dt;
+  const portrait = engine.getRenderHeight() > engine.getRenderWidth() * 1.05;
+  camera.fovMode = portrait ? B.Camera.FOVMODE_HORIZONTAL_FIXED : B.Camera.FOVMODE_VERTICAL_FIXED;
+  camera.fov = portrait ? 1.3 : 0.95;
+  // Läuft es zu langsam, wird die Auflösung schrittweise gesenkt
+  if (state === 'run' || state === 'fight') {
+    perfT += dt;
+    if (perfT > 3) {
+      perfT = 0;
+      if (engine.getFps() < 28 && hwScale < maxScale) { hwScale = Math.min(maxScale, hwScale + 0.25); engine.setHardwareScalingLevel(hwScale); }
+    }
+  }
   if (player) {
     if (state === 'run') updateRun(dt);
     else if (state === 'arena') updateArena(dt);

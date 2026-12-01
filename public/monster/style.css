@@ -47,7 +47,7 @@ body.touch .kbd-only, body:not(.touch) .touch-only { display: none; }
 #genes { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; }
 #genes div { background: rgba(0, 0, 0, 0.45); border-radius: 10px; padding: 4px 8px; font-size: 13px; font-weight: 700; }
 #genes i { font-style: normal; color: var(--accent); letter-spacing: 1px; }
-#popup { position: absolute; top: 30%; left: 50%; transform: translate(-50%, 0) scale(0.6); font-size: 42px; font-weight: 900; opacity: 0; transition: opacity 0.2s, transform 0.25s; white-space: nowrap; text-align: center; }
+#popup { position: absolute; top: max(24%, 195px); left: 50%; transform: translate(-50%, 0) scale(0.6); font-size: 42px; font-weight: 900; opacity: 0; transition: opacity 0.2s, transform 0.25s; white-space: nowrap; text-align: center; }
 #popup.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
 #popup.good { color: var(--good); }
 #popup.bad { color: var(--bad); }
