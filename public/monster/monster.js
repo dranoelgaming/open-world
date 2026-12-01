@@ -744,7 +744,7 @@ function initAudio() {
   if (AC) { AC.resume(); return; }
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
-    master = AC.createGain(); master.gain.value = 0.7; master.connect(AC.destination);
+    master = AC.createGain(); master.gain.value = save.muted ? 0 : 0.7; master.connect(AC.destination);
     noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
     const d = noiseBuf.getChannelData(0); let last = 0;
     for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
@@ -765,6 +765,24 @@ function noise(t0, dur, freq, q, peak, type = 'lowpass') {
 function tone(t0, f0, f1, dur, peak, type = 'sine') {
   const o = AC.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
   const g = AC.createGain(); env(g, t0, 0.008, peak, dur); o.connect(g).connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+// Trommel-Rhythmus: ruhiger beim Laufen, schneller im Boss-Kampf
+let nextBeat = 0, beatIdx = 0;
+function musicTick() {
+  if (!AC || save.muted) return;
+  const bpm = state === 'fight' ? 150 : state === 'run' ? 116 : state === 'arena' ? 90 : 0;
+  if (!bpm) { nextBeat = 0; return; }
+  const step = 60 / bpm / 2;
+  if (nextBeat < AC.currentTime) nextBeat = AC.currentTime + 0.05;
+  while (nextBeat < AC.currentTime + 0.2) {
+    const i = beatIdx % 16, t = nextBeat;
+    if (i === 0 || i === 6 || i === 8 || i === 11) tone(t, 70, 38, 0.32, 0.32);
+    if (i === 4 || i === 12) { noise(t, 0.16, 900, 0.8, 0.13, 'bandpass'); tone(t, 180, 110, 0.12, 0.08, 'triangle'); }
+    if (i % 2 === 1) noise(t, 0.04, 6000, 0.5, 0.025, 'highpass');
+    if (i === 14 || i === 15) tone(t, i === 14 ? 140 : 105, 70, 0.22, 0.14);
+    if (state === 'fight' && i % 4 === 2) tone(t, 55, 52, 0.2, 0.12, 'sawtooth');
+    nextBeat += step; beatIdx++;
+  }
 }
 const buzz = (ms) => { try { if (isTouch && navigator.vibrate) navigator.vibrate(ms); } catch {} };
 const sfx = {
@@ -1156,6 +1174,9 @@ $('shop').addEventListener('click', (e) => {
   if (k === 'mass') { player.mass = START_MASS + save.up.mass * 5; player.size = sizeOf(player.mass); player.mon.pop = 0.25; }
   initAudio(); sfx.good();
 });
+const syncMute = () => { $('mute').textContent = save.muted ? '🔇' : '🔊'; if (master) master.gain.value = save.muted ? 0 : 0.7; };
+$('mute').addEventListener('click', () => { save.muted = !save.muted; persist(); initAudio(); syncMute(); });
+syncMute();
 $('quality').addEventListener('change', () => { save.quality = $('quality').value; persist(); location.reload(); });
 $('play').addEventListener('click', () => { initAudio(); startRun(); });
 $('resNext').addEventListener('click', () => { $('result').hidden = true; setupLevel(); startRun(); });
@@ -1531,6 +1552,7 @@ function frame() {
   if (arena) for (const l of arena.lights) if (l.intensity > 0) l.intensity = 55 + Math.sin(T * 13) * 6 + Math.sin(T * 7.3) * 5;
   lavaMat.emissiveTexture.uOffset = T * 0.004; lavaMat.albedoTexture.uOffset = T * 0.004;
   lavaMat.emissiveIntensity = theme.lava + Math.sin(T * 0.8) * 0.4;
+  musicTick();
   if (popupTimer > 0) { popupTimer -= dt; if (popupTimer <= 0) $('popup').className = ''; }
   scene.render();
 }

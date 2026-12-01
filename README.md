@@ -48,6 +48,7 @@ Unter **`/monster/`** (lokal http://localhost:3000/monster/) läuft ein 3D-Runne
 - **Boss:** Am Ende wartet ein Boss mit eigenem Namen in einer Arena mit Feuerschalen. Der Kampf läuft automatisch; wer schnell tippt (Leertaste/Klick), schlägt öfter zu. Leuchtet der Boss orange, holt er zum schweren Schlag aus: rechtzeitig wischen (oder A/D) = ausweichen und kontern
 - **Stimmungen:** Die Level wechseln zwischen Abendrot, Aschesturm, Mondnacht und Glutmittag (Licht, Himmel, Nebel, Lava-Glut)
 - **Fortschritt:** Unendlich viele Level (die Stärke des Bosses wird pro Level aus der bestmöglichen Route berechnet), Münzen und Labor-Upgrades. Der Spielstand liegt im Browser (localStorage)
+- **Ton:** Trommel-Rhythmus (im Boss-Kampf schneller), Brüllen, Treffer und Schritte, alles synthetisch per WebAudio; 🔊-Knopf oben rechts schaltet stumm. Auf dem Handy vibriert es bei Treffern
 - **Grafik:** prozedurale Monster mit Schuppenhaut (Voronoi-Normalmap, Clearcoat), Poly-Haven-Felstexturen, glühende Lava mit Bloom, weiche Schatten, ACES-Tonemapping, SSAO auf „Ultra“. Töne werden synthetisch erzeugt (WebAudio)
 - Regeln und Streckenerzeugung stehen in `shared/monster.js` (getestet in `test/monster.test.js`), Grafik und Spielablauf in `public/monster/monster.js`
 
