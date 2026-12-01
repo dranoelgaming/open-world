@@ -68,3 +68,4 @@ body.touch .kbd-only, body:not(.touch) .touch-only { display: none; }
   #powerBox b { font-size: 36px; }
   #genes { top: auto; bottom: 14px; transform: none; flex-direction: row; flex-wrap: wrap; right: 10px; }
 }
+#popup small { white-space: normal; width: min(88vw, 520px); margin: 4px auto 0; }

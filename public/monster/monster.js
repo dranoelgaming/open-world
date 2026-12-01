@@ -1128,7 +1128,7 @@ const bossName = (lv) => BOSS_A[Math.floor(hash3(lv, 1, 2) * BOSS_A.length)] + B
 let popupTimer = 0;
 function popup(text, cls, sub = '') {
   const p = $('popup'); p.className = 'show ' + cls; p.innerHTML = text + (sub ? `<small>${sub}</small>` : '');
-  popupTimer = 1.3;
+  popupTimer = sub.length > 30 ? 2.2 : 1.3;
 }
 function bump(cls) { const b = $('power'); b.className = cls; setTimeout(() => (b.className = ''), 180); }
 function updateGenesHud() {
@@ -1175,11 +1175,12 @@ function startRun() {
 // Eingabe
 // =====================================================================
 canvas.addEventListener('pointerdown', (e) => {
-  input.dragging = true; input.lastX = e.clientX;
+  input.dragging = true; input.lastX = e.clientX; input.startX = e.clientX;
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   if (state === 'fight') playerAttack();
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (input.dragging && state === 'fight' && Math.abs(e.clientX - input.startX) > 40) { dodge(Math.sign(e.clientX - input.startX)); input.startX = e.clientX; return; }
   if (!input.dragging || state !== 'run') return;
   input.tx = clamp(input.tx + (e.clientX - input.lastX) / Math.min(innerWidth, 900) * 22, -TRACK_HALF + 0.5, TRACK_HALF - 0.5);
   input.lastX = e.clientX;
@@ -1189,6 +1190,10 @@ canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointerc
 addEventListener('keydown', (e) => {
   input.keys[e.code] = true;
   if ((e.code === 'Space' || e.code === 'Enter') && state === 'fight' && !e.repeat) { playerAttack(); e.preventDefault(); }
+  if (state === 'fight' && !e.repeat) {
+    if (e.code === 'KeyA' || e.code === 'ArrowLeft') dodge(-1);
+    if (e.code === 'KeyD' || e.code === 'ArrowRight') dodge(1);
+  }
 });
 addEventListener('keyup', (e) => { input.keys[e.code] = false; });
 
@@ -1215,6 +1220,15 @@ function updateRun(dt) {
   p.speed = RUN_SPEED; p.z += RUN_SPEED * dt;
   p.invuln = Math.max(0, p.invuln - dt);
   p.mon.root.rotation.y = lerp(p.mon.root.rotation.y, clamp((p.x - oldX) / dt * 0.05, -0.5, 0.5), damp(8, dt));
+
+  // Hinweise in den ersten Leveln
+  if (save.level <= 2 && !p.hints) p.hints = {};
+  if (p.hints) for (const ev of level.events) {
+    const d = ev.z - p.z;
+    if (d < 0 || d > 22 || p.hints[ev.type] || popupTimer > 0) continue;
+    const msg = { gates: ['Wähle ein Tor!', 'Blau = gut · Rot = schlecht · Gold = neues Körperteil'], enemy: ['Monster voraus!', 'Grüne Zahl fressen · roter Zahl ausweichen'], orbs: ['DNA einsammeln!', 'Jede Kugel macht dich größer'], blade: ['Falle!', 'Weiche der Walze aus'], hammer: ['Pendelhammer!', 'Pass den richtigen Moment ab'], spikes: ['Bodenstacheln!', 'Achte auf das rote Blinken'] }[ev.type];
+    if (msg) { p.hints[ev.type] = true; popup(msg[0], ev.type === 'gates' || ev.type === 'orbs' ? 'gene' : 'bad', msg[1]); }
+  }
 
   // Events bauen/abbauen/prüfen
   for (const ev of level.events) {
@@ -1337,7 +1351,7 @@ function updateArena(dt) {
   if (pz - p.z < 0.05 && b.roarT <= 0) {
     state = 'fight';
     const P = pPower();
-    fight = { hpP: P, hpB: boss.power, maxP: P, maxB: boss.power, cd: 0, auto: 0.8, bossT: 1.4, pending: [] };
+    fight = { hpP: P, hpB: boss.power, maxP: P, maxB: boss.power, cd: 0, auto: 0.8, bossT: 1.4, pending: [], heavyT: 3.5 + Math.random() * 2, charge: 0, dodged: false, dodgeX: 0, dodgeT: 0 };
     $('fight').hidden = false; $('tapHint').hidden = false;
     boss.label.plane.isVisible = false;
     popup('KAMPF!', 'gene', isTouch ? 'Schnell tippen!' : 'Leertaste / Klick hämmern!');
@@ -1353,9 +1367,28 @@ function playerAttack(auto = false) {
 }
 function updateFight(dt) {
   const f = fight;
-  f.cd -= dt; f.auto -= dt; f.bossT -= dt;
+  f.cd -= dt; f.auto -= dt;
+  if (f.charge <= 0) { f.bossT -= dt; f.heavyT -= dt; }
   if (f.auto <= 0) { f.auto = 1.05; playerAttack(true); }
-  if (f.bossT <= 0) { f.bossT = 0.95 + Math.random() * 0.35; boss.mon.attack(); f.pending.push({ t: 0.16, who: 'b', dmg: f.maxB * 0.09 * (0.85 + Math.random() * 0.3) }); }
+  // Schwerer Schlag: Boss holt aus, Spieler kann ausweichen
+  if (f.heavyT <= 0 && f.charge <= 0) {
+    f.charge = 1.0; f.dodged = false; f.heavyT = 4 + Math.random() * 2.5;
+    boss.mon.roar(1.0); sfx.roar(boss.mon.size * 1.3);
+    boss.mon.setFlash(true, new C3(1, 0.5, 0)); setTimeout(() => boss?.mon.setFlash(false), 900);
+    popup('⚠️ AUSWEICHEN!', 'bad', isTouch ? 'Nach links oder rechts wischen' : 'A / D drücken');
+  }
+  if (f.charge > 0) {
+    f.charge -= dt;
+    if (f.charge <= 0) {
+      boss.mon.attack();
+      if (f.dodged) { popup('AUSGEWICHEN!', 'good', 'Konter!'); f.pending.push({ t: 0.2, who: 'p', dmg: f.maxP * 0.12 }); }
+      else f.pending.push({ t: 0.12, who: 'b', dmg: f.maxB * 0.24, heavy: true });
+    }
+  }
+  f.dodgeT -= dt;
+  if (f.dodgeT <= 0) f.dodgeX = 0;
+  player.x = lerp(player.x, f.dodgeX, damp(10, dt));
+  if (f.bossT <= 0 && f.charge <= 0) { f.bossT = 0.95 + Math.random() * 0.35; boss.mon.attack(); f.pending.push({ t: 0.16, who: 'b', dmg: f.maxB * 0.09 * (0.85 + Math.random() * 0.3) }); }
   const mid = new V3(0, 0, (player.z + boss.mon.root.position.z) / 2);
   for (const h of f.pending) {
     h.t -= dt; if (h.t > 0) continue; h.done = true;
@@ -1363,7 +1396,8 @@ function updateFight(dt) {
       f.hpB -= h.dmg; boss.mon.hit(); sfx.hit();
       burst(mid.add(new V3(0, boss.mon.size * 1.4, 0.4)), new B.Color4(1, 0.9, 0.5, 1), new B.Color4(1, 0.35, 0.05, 1), 30, 7, 0.3, -9, 0.5);
     } else {
-      f.hpP -= h.dmg; player.mon.hit(); sfx.hit(); shake = 0.35;
+      f.hpP -= h.dmg; player.mon.hit(); sfx.hit(); shake = h.heavy ? 0.9 : 0.35;
+      if (h.heavy) { popup('VOLLTREFFER!', 'bad'); player.mon.setFlash(true); setTimeout(() => player?.mon.setFlash(false), 250); }
       burst(mid.add(new V3(0, player.size * 1.4, -0.4)), new B.Color4(1, 0.6, 0.4, 1), new B.Color4(0.8, 0.1, 0.05, 1), 30, 7, 0.3, -9, 0.5);
     }
   }
@@ -1377,6 +1411,12 @@ function updateFight(dt) {
     sfx.roar(won ? player.size : boss.mon.size);
     if (won) setTimeout(() => sfx.win(), 500);
   }
+}
+function dodge(dir) {
+  const f = fight;
+  if (state !== 'fight' || !f || f.dodgeT > 0) return;
+  f.dodgeX = dir * (1.6 + player.size * 0.8); f.dodgeT = 0.7;
+  if (f.charge > 0) f.dodged = true;
 }
 function updateFightHud() {
   const f = fight;

@@ -45,7 +45,8 @@ Unter **`/monster/`** (lokal http://localhost:3000/monster/) läuft ein 3D-Runne
 
 - **Wachsen:** DNA-Kugeln einsammeln, durch Tore laufen (`+15`, `×2`, aber auch `−10`, `÷2`) und kleinere Monster fressen. Zu starke Monster (rote Zahl) und Fallen (Stachelwalze, Pendelhammer, Bodenstacheln) kosten Masse
 - **Verwandeln:** Gen-Tore geben sichtbare Körperteile, und jede Stufe erhöht die Kraft um 20 %: Hörner, Stacheln, Krallen, Panzer, Schwanz, Flügel
-- **Boss:** Am Ende wartet ein Boss in einer Arena mit Feuerschalen. Der Kampf läuft automatisch; wer schnell tippt (Leertaste/Klick), schlägt öfter zu
+- **Boss:** Am Ende wartet ein Boss mit eigenem Namen in einer Arena mit Feuerschalen. Der Kampf läuft automatisch; wer schnell tippt (Leertaste/Klick), schlägt öfter zu. Leuchtet der Boss orange, holt er zum schweren Schlag aus: rechtzeitig wischen (oder A/D) = ausweichen und kontern
+- **Stimmungen:** Die Level wechseln zwischen Abendrot, Aschesturm, Mondnacht und Glutmittag (Licht, Himmel, Nebel, Lava-Glut)
 - **Fortschritt:** Unendlich viele Level (die Stärke des Bosses wird pro Level aus der bestmöglichen Route berechnet), Münzen und Labor-Upgrades. Der Spielstand liegt im Browser (localStorage)
 - **Grafik:** prozedurale Monster mit Schuppenhaut (Voronoi-Normalmap, Clearcoat), Poly-Haven-Felstexturen, glühende Lava mit Bloom, weiche Schatten, ACES-Tonemapping, SSAO auf „Ultra“. Töne werden synthetisch erzeugt (WebAudio)
 - Regeln und Streckenerzeugung stehen in `shared/monster.js` (getestet in `test/monster.test.js`), Grafik und Spielablauf in `public/monster/monster.js`
@@ -54,6 +55,7 @@ Unter **`/monster/`** (lokal http://localhost:3000/monster/) läuft ein 3D-Runne
 |---|---|
 | Maus/Finger ziehen, A/D, ←/→ | nach links/rechts laufen |
 | Leertaste, Klick, Tippen | im Boss-Kampf zuschlagen |
+| Wischen, A/D (im Kampf) | dem schweren Schlag ausweichen |
 
 ## Steuerung (Open World)
 
