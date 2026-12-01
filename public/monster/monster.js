@@ -268,7 +268,7 @@ const eyeMats = SKINS.map((s, i) => {
   return m;
 });
 
-const trackMat = rockPBR('trackMat', 'rocky_terrain_02', 3.2, 3.2, new C3(1, 0.6, 0.47));
+const trackMat = rockPBR('trackMat', 'rocky_trail', 3.2, 3.2, new C3(0.82, 0.68, 0.6));
 const stoneMat = rockPBR('stoneMat', 'rock_face', 1, 1, new C3(0.75, 0.66, 0.6));
 const wallMat = rockPBR('wallMat', 'cliff_side', 1, 1, new C3(0.7, 0.6, 0.55));
 const spireMat = rockPBR('spireMat', 'cliff_side', 1, 3, new C3(0.62, 0.52, 0.48));
@@ -902,8 +902,7 @@ function buildArena(L) {
   const meshes = [], fires = [], lights = [];
   const floor = B.MeshBuilder.CreateDisc('arenaFloor', { radius: R, tessellation: 72 }, scene);
   floor.rotation.x = Math.PI / 2; floor.position.set(0, 0.02, c);
-  const fm = trackMat.clone('arenaMat');
-  for (const k of ['albedoTexture', 'bumpTexture', 'metallicTexture']) fm[k].uScale = fm[k].vScale = 7;
+  const fm = rockPBR('arenaMat', 'dry_riverbed_rock', 5, 5, new C3(0.78, 0.66, 0.58));
   floor.material = fm; floor.receiveShadows = true; meshes.push(floor);
   const base = B.MeshBuilder.CreateCylinder('arenaBase', { diameterTop: R * 2, diameterBottom: R * 2.3, height: 16, tessellation: 72, subdivisions: 6 }, scene);
   base.position.set(0, -8.02, c); organic(base, null, { amp: 0.3, freq: 0.6 });
