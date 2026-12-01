@@ -74,3 +74,20 @@ body.touch .kbd-only, body:not(.touch) .touch-only { display: none; }
 #pause { position: fixed; inset: 0; pointer-events: auto; background: rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; z-index: 15; }
 #pause b { font-size: 48px; letter-spacing: 4px; }
 #pause small { color: #ffd2a8; font-size: 16px; }
+input { background: rgba(255, 255, 255, 0.08); color: var(--fg); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 8px; padding: 7px 9px; font: inherit; width: 60%; user-select: text; }
+button.alt { background: linear-gradient(#4fb8ff, #1f6fd6); color: #031326; }
+.err { color: #ff8a80; min-height: 1.1em; margin: 0; font-size: 13px; }
+.plist { display: flex; flex-direction: column; gap: 5px; }
+.plist div { display: flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.06); border-radius: 9px; padding: 6px 10px; }
+.plist div b { flex: 1; }
+.plist div i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+.plist div.me { outline: 2px solid var(--accent); }
+.plist div.empty { opacity: 0.4; }
+.plist.small div { padding: 4px 10px; font-size: 13px; }
+.plist .gold { color: #ffd24a; } .plist .silver { color: #d8e2ea; } .plist .bronze { color: #e0a070; }
+#ranking { position: absolute; top: 52px; right: 10px; display: flex; flex-direction: column; gap: 3px; min-width: 150px; }
+#ranking div { background: rgba(0, 0, 0, 0.5); border-radius: 8px; padding: 3px 9px; font-size: 13px; display: flex; gap: 8px; }
+#ranking div b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px; }
+#ranking div.me { background: rgba(255, 122, 26, 0.55); }
+#ranking div.out { opacity: 0.5; text-decoration: line-through; }
+@media (max-width: 560px) { #ranking { top: 120px; min-width: 120px; } #ranking div { font-size: 12px; } }

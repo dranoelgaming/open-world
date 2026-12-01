@@ -52,6 +52,17 @@ Unter **`/monster/`** (lokal http://localhost:3000/monster/) läuft ein 3D-Runne
 - **Grafik:** prozedurale Monster mit Schuppenhaut (Voronoi-Normalmap, Clearcoat), Poly-Haven-Felstexturen, glühende Lava mit Bloom, weiche Schatten, ACES-Tonemapping, SSAO auf „Ultra“. Töne werden synthetisch erzeugt (WebAudio)
 - Regeln und Streckenerzeugung stehen in `shared/monster.js` (getestet in `test/monster.test.js`), Grafik und Spielablauf in `public/monster/monster.js`
 
+### 🌐 Online-Rennen (Multiplayer)
+
+Im Menü Namen eingeben und **„Online-Rennen“** drücken:
+
+- **Lobby:** Bis zu 6 Spieler pro Rennen. Sobald zwei da sind, läuft ein Countdown von 12 Sekunden, bei vollem Raum sind es nur noch 3 Sekunden
+- **Rennen:** Alle laufen dieselbe Strecke (passend zum mittleren Level der Spieler) und sehen die anderen Monster live, mit Namen, Kraft, Verwandlungen und Animationen. Oben rechts steht die Live-Rangliste
+- **Gleiche Chancen:** Online zählen keine Labor-Upgrades. Der Server prüft Tempo, Gene und Kraft (höchstens das, was die beste Route hergibt)
+- **Sieg:** Wer im Ziel die meiste Kraft hat, gewinnt. Ausgeschiedene landen hinter allen, die das Ziel erreicht haben. 25 Sekunden nach dem Ersten wird gewertet
+- **Belohnung & Bestenliste:** Münzen je nach Platz (80/50/30/15). Siege, Podestplätze und die beste Kraft werden dauerhaft gespeichert (SQLite: `data/monster.db` bzw. Durable Object `MonsterRoom`)
+- Server-Logik: `server/monster.js` (Transport-unabhängig), Test: `test/monsterServer.test.js`
+
 | Eingabe | Aktion |
 |---|---|
 | Maus/Finger ziehen, A/D, ←/→ | nach links/rechts laufen |

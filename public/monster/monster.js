@@ -3,6 +3,7 @@ import {
   TRACK_HALF, RUN_SPEED, START_MASS, GENES, GENE_KEYS, emptyGenes, power, sizeOf, makeLevel,
   applyGate, gateLabel, isGood, obstacleDamage, eatResult, massForPower, coinsFor, UPGRADES, upgradeCost,
 } from '/shared/monster.js';
+import { ADMIN_NAME } from '/shared/world.js';
 
 const B = window.BABYLON;
 const V3 = B.Vector3, C3 = B.Color3;
@@ -633,8 +634,8 @@ class Monster {
   }
   setSize(s) { this.size = s; }
   get radius() { return 0.6 * this.size; }
-  attack() { this.attackT = 0.32; this.attackSide = -this.attackSide; }
-  roar(d = 1.3) { this.roarT = d; this.roarD = d; }
+  attack() { this.attackT = 0.32; this.attackSide = -this.attackSide; const e = this.ev || 0; this.ev = (e & 0xc0) | ((e + 1) & 63); }
+  roar(d = 1.3) { this.roarT = d; this.roarD = d; this.ev = ((this.ev || 0) + 64) & 0xff; }
   hit() { this.hitT = 0.3; }
 
   /** speed: Laufgeschwindigkeit in m/s (0 = steht). */
@@ -990,7 +991,9 @@ function labelPlane(text, color, w = 2.4) {
     const ctx = dt.getContext(); ctx.clearRect(0, 0, 256, 128);
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.roundRect(28, 22, 200, 84, 26); ctx.fill();
     ctx.lineWidth = 6; ctx.strokeStyle = c; ctx.stroke();
-    ctx.font = '900 62px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = c;
+    ctx.font = '900 62px system-ui, sans-serif';
+    const fs = Math.min(62, Math.floor(62 * 180 / Math.max(1, ctx.measureText(t).width)));
+    ctx.font = `900 ${fs}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = c;
     ctx.fillText(t, 128, 68); dt.update();
   };
   draw(text, color);
@@ -1118,11 +1121,13 @@ let player = null, level = null, boss = null, fight = null;
 let T = 0, shake = 0, endTimer = 0, outcome = null, outcome_text = '';
 const input = { tx: 0, dragging: false, lastX: 0, keys: {} };
 let displayPower = 0;
+const online = { ws: null, id: 0, racing: false, level: 1, others: new Map(), queued: false, sendT: 0, rankT: 0, board: [], showingResults: false, finished: false };
+const curLevel = () => (online.racing ? online.level : save.level);
 
 function makePlayerMonster() {
   if (player?.mon) player.mon.dispose();
   const mon = new Monster(emptyGenes(), save.skin, { seed: 42 });
-  player = { mon, x: 0, z: 0, mass: START_MASS + save.up.mass * 5, genes: emptyGenes(), invuln: 0, size: 1, lastStep: 0, speed: 0 };
+  player = { mon, x: 0, z: 0, mass: START_MASS + (online.racing ? 0 : save.up.mass * 5), genes: emptyGenes(), invuln: 0, size: 1, lastStep: 0, speed: 0 };
   player.size = sizeOf(player.mass); mon.setSize(player.size);
 }
 const pPower = () => power(player.mass, player.genes);
@@ -1130,8 +1135,9 @@ const pPower = () => power(player.mass, player.genes);
 function setupLevel() {
   if (level) for (const ev of level.events) { despawnEvent(ev); if (ev.pre) { ev.pre.dispose(); ev.pre = null; } }
   if (boss) { boss.mon.dispose(); boss.label?.dispose(); boss = null; }
-  level = makeLevel(save.level); fight = null;
-  applyTheme(THEMES[(save.level - 1) % THEMES.length]);
+  const lv = curLevel();
+  level = makeLevel(lv); fight = null;
+  applyTheme(THEMES[(lv - 1) % THEMES.length]);
   buildLevelGeometry(level.length);
   for (const ev of level.events) if (ev.type === 'enemy') ev.pre = buildEnemy(ev);
   makePlayerMonster();
@@ -1141,9 +1147,10 @@ function setupLevel() {
   const bmass = massForPower(level.boss.power, level.boss.genes);
   bm.setSize(sizeOf(bmass) * 1.3);
   bm.root.position.set(0, 0, arena.c + 4); bm.root.rotation.y = Math.PI;
-  boss = { mon: bm, power: level.boss.power, name: bossName(save.level), label: labelPlane(String(level.boss.power), '#ff6a4a', 3.2) };
+  boss = { mon: bm, power: level.boss.power, name: bossName(lv), label: labelPlane(String(level.boss.power), '#ff6a4a', 3.2) };
   boss.label.plane.position.set(0, bm.size * 2.7 + 1.2, arena.c + 4);
-  $('lvlTag').textContent = `Level ${save.level} · ${theme.name}`;
+  bm.root.setEnabled(!online.racing); boss.label.plane.setEnabled(!online.racing);
+  $('lvlTag').textContent = online.racing ? `🌐 Online · ${theme.name}` : `Level ${lv} · ${theme.name}`;
   updateGenesHud();
 }
 
@@ -1216,8 +1223,16 @@ $('mute').addEventListener('click', () => { save.muted = !save.muted; persist();
 syncMute();
 $('quality').addEventListener('change', () => { save.quality = $('quality').value; persist(); location.reload(); });
 $('play').addEventListener('click', () => { initAudio(); startRun(); });
-$('resNext').addEventListener('click', () => { $('result').hidden = true; setupLevel(); startRun(); });
-$('resMenu').addEventListener('click', () => { $('result').hidden = true; setupLevel(); toMenu(); });
+$('resNext').addEventListener('click', () => {
+  $('result').hidden = true;
+  if (online.showingResults) { online.showingResults = false; queueOnline(); return; }
+  setupLevel(); startRun();
+});
+$('resMenu').addEventListener('click', () => {
+  $('result').hidden = true;
+  if (online.showingResults) { online.showingResults = false; online.racing = false; clearOthers(); }
+  setupLevel(); toMenu();
+});
 
 function toMenu() {
   state = 'menu'; renderMenu();
@@ -1330,7 +1345,7 @@ function updateRun(dt) {
         orb.mesh.position.y = 1.1 + Math.sin(t * 3 + orb.z) * 0.15; orb.mesh.rotation.y = t * 2;
         if (Math.abs(orb.z - p.z) < 0.6 + r * 0.5 && Math.abs(orb.x - p.x) < 0.5 + r) {
           orb.taken = true; orb.mesh.isVisible = false; orb.mesh.getChildMeshes().forEach((m) => (m.isVisible = false));
-          changeMass(p.mass + ev.value + save.up.orb); sfx.orb();
+          changeMass(p.mass + ev.value + (online.racing ? 0 : save.up.orb)); sfx.orb();
           burst(orb.mesh.position, new B.Color4(0.4, 1, 0.5, 1), new B.Color4(0.1, 0.8, 0.3, 1), 18, 3, 0.25, 0, 0.5);
         }
       }
@@ -1383,6 +1398,7 @@ function updateRun(dt) {
     }
   }
 
+  if (p.z >= level.length && online.racing) { finishOnline(); return; }
   if (p.z >= level.length) {
     state = 'arena'; popup(boss.name.toUpperCase(), 'bad', `Boss · Kraft ${boss.power}`);
     boss.mon.roar(1.6); sfx.roar(boss.mon.size);
@@ -1396,7 +1412,7 @@ function trap(big = false) {
   p.invuln = 0.8; p.mon.hit(); sfx.hit(); shake = big ? 0.8 : 0.5;
   p.mon.setFlash(true); setTimeout(() => player?.mon.setFlash(false), 220);
   burst(new V3(p.x, p.size * 1.1, p.z + 0.5), new B.Color4(1, 0.85, 0.5, 1), new B.Color4(1, 0.3, 0.05, 1), 60, 8, 0.3, -12);
-  const loss = obstacleDamage(p.genes, save.up.armor);
+  const loss = obstacleDamage(p.genes, online.racing ? 0 : save.up.armor);
   popup(`−${Math.round(loss * 100)} %`, 'bad', 'Autsch!');
   changeMass(p.mass * (1 - loss), 'Von einer Falle erwischt!');
 }
@@ -1489,12 +1505,14 @@ function lose(text) {
   state = 'end'; outcome = 'dead'; endTimer = 0; outcome_text = text;
   player.mon.fall = 0.001;
   sfx.bad();
+  if (online.racing) { net({ t: 'state', ...myState() }); net({ t: 'dead' }); popup('AUSGESCHIEDEN', 'bad', 'Warte auf das Ergebnis …'); }
 }
 
 function updateEnd(dt) {
   endTimer += dt;
   const loser = outcome === 'win' ? boss.mon : outcome === 'lose' ? player.mon : outcome === 'dead' ? player.mon : null;
   if (loser) loser.fall = Math.min(1, loser.fall + dt * 1.4);
+  if (online.racing) return; // Ergebnis kommt vom Server
   if (endTimer > 2.6 && $('result').hidden) {
     const peak = Math.max(player.peak || 0, fight?.maxP || 0);
     if (peak > (save.best || 0)) save.best = peak;
@@ -1522,6 +1540,189 @@ function updateEnd(dt) {
 }
 
 // =====================================================================
+// Online-Rennen
+// =====================================================================
+const net = (m) => { if (online.ws && online.ws.readyState === 1) online.ws.send(JSON.stringify(m)); };
+const myState = () => ({ z: +player.z.toFixed(2), x: +player.x.toFixed(2), m: +player.mass.toFixed(2), g: GENE_KEYS.map((k) => player.genes[k]), a: player.mon.ev || 0 });
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+let lobbyTimer = null, lobbyEnd = 0;
+
+$('mpName').value = (() => { try { return localStorage.getItem('mm_name') || ''; } catch { return ''; } })();
+const syncPw = () => ($('mpPwRow').hidden = $('mpName').value.trim().toLowerCase() !== ADMIN_NAME);
+$('mpName').addEventListener('input', syncPw); syncPw();
+$('online').addEventListener('click', () => {
+  const name = $('mpName').value.trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) { $('mpErr').textContent = 'Name: 3–16 Zeichen, nur Buchstaben, Zahlen, _'; return; }
+  try { localStorage.setItem('mm_name', name); } catch {}
+  $('mpErr').textContent = ''; initAudio();
+  showLobby('Verbinde …', []);
+  if (online.ws && online.ws.readyState === 1) queueOnline();
+  else connectOnline(name);
+});
+$('lobbyCancel').addEventListener('click', () => { net({ t: 'leave' }); online.queued = false; hideLobby(); toMenu(); });
+
+function connectOnline(name) {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/monster-ws`);
+  online.ws = ws;
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name, password: $('mpPw').value, skin: save.skin, level: save.level }));
+  ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onNet(m); };
+  ws.onclose = () => {
+    if (online.ws !== ws) return;
+    online.ws = null;
+    if (online.racing || online.queued) {
+      online.racing = false; online.queued = false; clearOthers(); hideLobby();
+      $('result').hidden = true; setupLevel(); toMenu();
+      $('mpErr').textContent = 'Verbindung zum Server verloren.';
+    } else if (!$('lobby').hidden) { hideLobby(); $('mpErr').textContent = 'Server nicht erreichbar.'; }
+  };
+}
+function queueOnline() {
+  online.queued = true;
+  showLobby('Suche Gegner …', []);
+  net({ t: 'queue', skin: save.skin, level: save.level });
+}
+function showLobby(info, list) {
+  $('menu').hidden = true; $('lobby').hidden = false;
+  $('lobbyInfo').textContent = info;
+  renderLobbyList(list);
+  renderBoard();
+}
+function hideLobby() { $('lobby').hidden = true; clearInterval(lobbyTimer); lobbyTimer = null; }
+function renderLobbyList(list) {
+  const rows = list.map((p) => `<div class="${p.id === online.id ? 'me' : ''}"><i style="background:${SKINS[p.skin]?.preview || '#888'}"></i><b>${esc(p.name)}</b><small>Level ${p.level}</small></div>`);
+  for (let i = list.length; i < 6; i++) rows.push('<div class="empty"><i style="background:#333"></i><b>frei</b></div>');
+  $('lobbyList').innerHTML = rows.join('');
+}
+function renderBoard() {
+  const medal = ['gold', 'silver', 'bronze'];
+  $('boardList').innerHTML = online.board.length ? online.board.slice(0, 5).map((r, i) => `<div><span class="${medal[i] || ''}">${i + 1}.</span><b>${esc(r.display)}</b><small>${r.wins} 🏆 · ${r.best_power} 💪</small></div>`).join('') : '<div class="empty"><b>Noch keine Rennen</b></div>';
+}
+
+function onNet(m) {
+  switch (m.t) {
+    case 'error': hideLobby(); toMenu(); $('mpErr').textContent = m.text; online.ws?.close(); online.ws = null; break;
+    case 'welcome': online.id = m.id; online.board = m.board || []; queueOnline(); break;
+    case 'lobby': {
+      if (!online.queued) break;
+      renderLobbyList(m.players);
+      clearInterval(lobbyTimer); lobbyTimer = null;
+      if (m.startIn == null) $('lobbyInfo').textContent = `Warte auf Gegner … (${m.players.length}/${m.size})`;
+      else {
+        lobbyEnd = performance.now() + m.startIn;
+        const upd = () => { $('lobbyInfo').textContent = `Start in ${Math.max(0, Math.ceil((lobbyEnd - performance.now()) / 1000))} s · ${m.players.length}/${m.size} Spieler`; };
+        upd(); lobbyTimer = setInterval(upd, 250);
+      }
+      break;
+    }
+    case 'start': startOnline(m); break;
+    case 'snap': for (const r of m.p) applySnap(r); break;
+    case 'player_leave': { const o = online.others.get(m.id); if (o) { o.left = true; o.mon.root.setEnabled(false); o.label.plane.setEnabled(false); } break; }
+    case 'finished': if (m.id !== online.id) popup(`🏁 ${esc(m.name)}`, 'gene', `ist im Ziel · Kraft ${m.power}`); { const o = online.others.get(m.id); if (o) o.done = 1; } break;
+    case 'out': if (m.id !== online.id) popup(`💀 ${esc(m.name)}`, 'bad', 'ist ausgeschieden'); { const o = online.others.get(m.id); if (o) o.done = 2; } break;
+    case 'results': showOnlineResults(m); break;
+    case 'stats': break;
+  }
+}
+
+function clearOthers() {
+  for (const o of online.others.values()) { o.mon.dispose(); o.label.dispose(); }
+  online.others.clear();
+  $('ranking').hidden = true;
+}
+
+function startOnline(m) {
+  online.queued = false; online.racing = true; online.level = m.level; online.finished = false;
+  hideLobby(); $('result').hidden = true;
+  clearOthers();
+  setupLevel();
+  for (const p of m.players) {
+    if (p.id === online.id) continue;
+    const mon = new Monster(emptyGenes(), p.skin, { seed: p.id * 3 });
+    mon.setSize(sizeOf(START_MASS));
+    const label = labelPlane(p.name, '#9fd8ff', 3.4);
+    online.others.set(p.id, { id: p.id, name: p.name, mon, label, z: 0, x: 0, tz: 0, tx: 0, mass: START_MASS, genes: emptyGenes(), gkey: '000000', ev: 0, done: 0, speed: 0, labelText: '' });
+  }
+  $('menu').hidden = true; $('hud').hidden = false; $('fight').hidden = true; $('tapHint').hidden = true; $('ranking').hidden = false;
+  state = 'ready'; outcome = null;
+  const steps = Math.round(m.in / 1000);
+  for (let i = 0; i < steps; i++) setTimeout(() => { if (state === 'ready') { popup(String(steps - i), 'gene', 'Online-Rennen'); sfx.orb(); } }, i * 1000);
+  setTimeout(() => { if (state === 'ready' && online.racing) startRun(); }, m.in);
+}
+
+function applySnap(r) {
+  const [id, z, x, mass, g, ev, done] = r;
+  if (id === online.id) return;
+  const o = online.others.get(id); if (!o || o.left) return;
+  o.tz = z; o.tx = x; o.mass = mass; o.done = done;
+  const key = g.join('');
+  if (key !== o.gkey) {
+    const grew = g.some((v, i) => v > (+o.gkey[i] || 0));
+    o.gkey = key; GENE_KEYS.forEach((k, i) => (o.genes[k] = g[i]));
+    o.mon.setGenes(o.genes); if (grew) o.mon.pop = 0.3;
+  }
+  if (ev !== o.ev) {
+    if ((ev & 63) !== (o.ev & 63)) o.mon.attack();
+    if ((ev >> 6) !== (o.ev >> 6)) o.mon.roar(1);
+    o.ev = ev;
+  }
+  if (done === 2 && !o.mon.fall) o.mon.fall = 0.001;
+}
+
+function updateOnline(dt, rdt) {
+  online.sendT -= rdt;
+  if (online.sendT <= 0 && (state === 'run' || state === 'finish')) { online.sendT = 0.1; net({ t: 'state', ...myState() }); }
+  for (const o of online.others.values()) {
+    if (o.left) continue;
+    const pz = o.z;
+    o.z = lerp(o.z, o.tz, damp(8, dt)); o.x = lerp(o.x, o.tx, damp(8, dt));
+    o.speed = lerp(o.speed, Math.max(0, (o.z - pz) / Math.max(dt, 1e-3)), damp(6, dt));
+    o.mon.setSize(lerp(o.mon.size, sizeOf(o.mass), damp(4, dt)));
+    o.mon.root.position.set(o.x, 0, o.z);
+    if (o.mon.fall) o.mon.fall = Math.min(1, o.mon.fall + dt * 1.4);
+    o.mon.animate(dt, o.done ? 0 : o.speed);
+    const pw = power(o.mass, o.genes), text = `${o.name} · ${pw}`;
+    if (text !== o.labelText) { o.labelText = text; o.label.draw(text, o.done === 2 ? '#888' : '#9fd8ff'); }
+    o.label.plane.position.set(o.x, o.mon.size * 2.7 + 0.7, o.z);
+  }
+  online.rankT -= rdt;
+  if (online.rankT <= 0) {
+    online.rankT = 0.3;
+    const rows = [{ name: $('mpName').value.trim() || 'Du', z: player.z, pw: pPower(), me: true, out: outcome === 'dead', fin: online.finished },
+      ...[...online.others.values()].filter((o) => !o.left).map((o) => ({ name: o.name, z: o.z, pw: power(o.mass, o.genes), out: o.done === 2, fin: o.done === 1 }))];
+    rows.sort((a, b) => (b.out ? -1 : 0) - (a.out ? -1 : 0) || b.pw - a.pw);
+    $('ranking').innerHTML = rows.map((r, i) => `<div class="${r.me ? 'me' : ''} ${r.out ? 'out' : ''}"><span>${i + 1}.</span><b>${r.fin ? '🏁 ' : ''}${esc(r.name)}</b><span>${r.pw}</span></div>`).join('');
+  }
+}
+
+function finishOnline() {
+  const p = player;
+  state = 'finish'; online.finished = true;
+  net({ t: 'state', ...myState() }); net({ t: 'finish' });
+  p.mon.roar(1.6); sfx.roar(p.size); sfx.win();
+  popup('🏁 IM ZIEL!', 'gene', `Kraft ${pPower()} · warte auf die anderen …`);
+  for (const l of arena.lights) l.intensity = 60;
+}
+function updateFinish(dt) {
+  const p = player, tz = arena.c - 2;
+  p.speed = Math.min(RUN_SPEED, Math.max(0, (tz - p.z) * 2));
+  p.z = Math.min(tz, p.z + p.speed * dt);
+  p.x = lerp(p.x, clamp(p.x, -5, 5), damp(3, dt));
+}
+
+function showOnlineResults(m) {
+  if (state !== 'end') state = 'results';
+  online.racing = false; online.showingResults = true; online.board = m.board || online.board;
+  const mine = m.results.find((r) => r.id === online.id);
+  if (mine) { save.coins += mine.coins; if (mine.power > (save.best || 0)) save.best = mine.power; persist(); }
+  const medal = ['🥇', '🥈', '🥉'];
+  $('resTitle').textContent = mine?.place === 1 ? '🏆 DU GEWINNST!' : mine ? `Platz ${mine.place}` : 'Ergebnis';
+  $('resText').innerHTML = `<div class="plist">${m.results.map((r) => `<div class="${r.id === online.id ? 'me' : ''}"><span>${medal[r.place - 1] || r.place + '.'}</span><b>${esc(r.name)}</b><small>${r.finished ? r.power + ' 💪' : 'ausgeschieden'}</small></div>`).join('')}</div>${mine ? `<p>+${mine.coins} 🪙 Münzen</p>` : ''}`;
+  $('resNext').textContent = '🌐 Nächstes Rennen';
+  $('result').hidden = false;
+  if (mine?.place === 1) { player.mon.roar(1.8); sfx.win(); }
+}
+
+// =====================================================================
 // Kamera & Hauptschleife
 // =====================================================================
 const camPos = new V3(0, 6, -12), camLook = new V3(0, 1, 0);
@@ -1532,7 +1733,11 @@ function updateCamera(dt) {
     const a = T * 0.18 + 0.6, d = 4.2 + s * 2.6;
     pos = new V3(p.x + Math.sin(a) * d, 1.2 + s * 1.3, p.z + Math.cos(a) * d);
     look = new V3(p.x, s * 1.35, p.z);
-  } else if (state === 'run' || outcome === 'dead') {
+  } else if (state === 'finish' || state === 'results') {
+    const a = T * 0.25 + 2.4, d = 6 + s * 3;
+    pos = new V3(p.x + Math.sin(a) * d, 2 + s * 1.8, p.z + Math.cos(a) * d);
+    look = new V3(p.x, s * 1.3, p.z);
+  } else if (state === 'run' || state === 'ready' || outcome === 'dead') {
     const zk = 1 - smooth(0, 1, zoom) * 0.25;
     pos = new V3(p.x * 0.5 + zoom * 1.5, (3.6 + s * 3.0) * zk, p.z - (6.5 + s * 3.4) * zk);
     look = new V3(p.x * 0.75, s * 1.0, p.z + 9);
@@ -1555,7 +1760,7 @@ let hwScale = engine.getHardwareScalingLevel(), perfT = 0;
 const maxScale = Math.max(1.5, hwScale * 2);
 let slowmo = 1, zoom = 0, paused = false;
 function setPaused(on) {
-  if (on && !['run', 'arena', 'fight'].includes(state)) return;
+  if (on && (!['run', 'arena', 'fight'].includes(state) || online.racing)) return;
   paused = on; $('pause').hidden = !on; $('pauseBtn').textContent = on ? '▶' : '⏸';
   if (AC) on ? AC.suspend() : AC.resume();
 }
@@ -1586,7 +1791,9 @@ function frame() {
     else if (state === 'arena') updateArena(dt);
     else if (state === 'fight') updateFight(dt);
     else if (state === 'end') updateEnd(dt);
+    else if (state === 'finish') updateFinish(dt);
     else player.speed = 0;
+    if (online.racing) updateOnline(dt, rdt);
 
     const p = player;
     if (state === 'end' && outcome === 'dead') p.speed = 0;

@@ -26,9 +26,27 @@
         <select id="quality"><option value="high">Ultra</option><option value="medium">Mittel</option><option value="low">Niedrig</option></select>
       </label>
       <button id="play" class="big">Lade …</button>
+      <h3>Online gegen andere</h3>
+      <label>Name <input id="mpName" maxlength="16" autocomplete="off" placeholder="z. B. Leo_99"></label>
+      <label id="mpPwRow" hidden>Passwort <input id="mpPw" type="password"></label>
+      <button id="online" class="big alt">🌐 Online-Rennen</button>
+      <p id="mpErr" class="err"></p>
       <p class="hint kbd-only">Steuern: Maus ziehen oder A/D · Boss-Kampf: Leertaste/Klick hämmern</p>
       <p class="hint touch-only">Steuern: Finger nach links/rechts ziehen · Boss-Kampf: schnell tippen</p>
       <p class="hint"><a href="/">← Open World</a> · <a href="/bike/">Mountainbike 3D</a></p>
+    </div>
+  </div>
+
+  <!-- Online-Lobby -->
+  <div id="lobby" class="screen dim" hidden>
+    <div class="card">
+      <h1>🌐 ONLINE-<span>RENNEN</span></h1>
+      <p id="lobbyInfo" class="sub">Verbinde …</p>
+      <div id="lobbyList" class="plist"></div>
+      <p class="hint">Bis zu 6 Monster laufen dieselbe Strecke. Wer im Ziel die meiste Kraft hat, gewinnt. Online zählen keine Labor-Upgrades – alle starten gleich stark.</p>
+      <h3>Bestenliste (Siege)</h3>
+      <div id="boardList" class="plist small"></div>
+      <button id="lobbyCancel" class="ghost">Abbrechen</button>
     </div>
   </div>
 
@@ -40,6 +58,7 @@
     <div id="pause" hidden><b>PAUSE</b><small>Tippen zum Weiterspielen</small></div>
     <div id="powerBox"><small>KRAFT</small><b id="power">0</b></div>
     <div id="genes"></div>
+    <div id="ranking" hidden></div>
     <div id="popup"></div>
     <div id="fight" hidden>
       <div class="bar"><span>DU</span><div><i id="hpP"></i></div><b id="hpPn"></b></div>
