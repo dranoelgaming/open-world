@@ -151,7 +151,7 @@ export function makeLevel(level) {
   }
 
   const best = simPower();
-  const difficulty = Math.min(1.05, 0.68 + level * 0.035);
+  const difficulty = Math.min(0.92, 0.44 + level * 0.016);
   const boss = {
     power: Math.max(20, Math.round(best * difficulty)),
     genes: randomGenes(r, 4 + Math.min(8, level)),
