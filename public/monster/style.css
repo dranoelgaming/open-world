@@ -91,3 +91,34 @@ button.alt { background: linear-gradient(#4fb8ff, #1f6fd6); color: #031326; }
 #ranking div.me { background: rgba(255, 122, 26, 0.55); }
 #ranking div.out { opacity: 0.5; text-decoration: line-through; }
 @media (max-width: 560px) { #ranking { top: 120px; min-width: 120px; } #ranking div { font-size: 12px; } }
+#social { position: fixed; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 30; width: min(360px, calc(100vw - 20px)); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+#social button, #social input, #people { pointer-events: auto; }
+#chatLog { display: flex; flex-direction: column; gap: 3px; max-height: 32vh; overflow: hidden; justify-content: flex-end; }
+#chatLog div { background: rgba(0, 0, 0, 0.55); border-radius: 8px; padding: 3px 9px; font-size: 13px; text-shadow: 0 1px 2px #000; animation: chatfade 14s forwards; word-break: break-word; }
+#social.open #chatLog div { animation: none; }
+#chatLog div b { color: #ffb36b; }
+#chatLog div.admin b { color: #ffd24a; }
+#chatLog div.sys { color: #9fd8ff; font-style: italic; }
+#chatLog div.gift { color: #5dff9c; font-weight: 700; }
+@keyframes chatfade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+#chatBar { display: flex; gap: 6px; align-items: center; }
+#chatBar > button { background: rgba(0, 0, 0, 0.55); color: #fff; padding: 6px 10px; font-size: 15px; }
+#chatRow { display: flex; gap: 6px; flex: 1; }
+#chatRow input { width: auto; flex: 1; background: rgba(0, 0, 0, 0.7); }
+#chatRow button { padding: 6px 10px; }
+#people { background: var(--bg); backdrop-filter: blur(12px); border: 1px solid rgba(255, 160, 90, 0.2); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow-y: auto; order: -1; }
+#people .phead { display: flex; justify-content: space-between; align-items: center; }
+#people .phead button { padding: 4px 9px; }
+#peopleList div button { padding: 3px 8px; font-size: 13px; }
+#peopleList div button.ghost { background: rgba(255, 255, 255, 0.1); }
+#giftForm { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#giftForm input { width: 80px; }
+#giftForm button { padding: 6px 10px; }
+#adminBox { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid rgba(255, 255, 255, 0.12); padding-top: 8px; }
+#adminBox .row { display: flex; gap: 6px; }
+#adminBox input { width: auto; flex: 1; min-width: 0; }
+#adminBox button { padding: 5px 8px; font-size: 13px; }
+#announce { position: fixed; top: 18%; left: 50%; transform: translateX(-50%); z-index: 40; background: linear-gradient(#ffb347, #e8590c); color: #1c0b02; font-weight: 900; font-size: 20px; padding: 12px 20px; border-radius: 14px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); max-width: 90vw; text-align: center; }
+@media (max-width: 560px) { body.online #genes { bottom: 58px; } }
+body.online .screen { padding-bottom: 80px; }
+@media (max-width: 560px) { #social { right: 10px; left: 10px; width: auto; } }

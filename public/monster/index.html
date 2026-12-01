@@ -77,6 +77,32 @@
     </div>
   </div>
 
+  <!-- Online: Chat, Spielerliste, Geschenke, Admin -->
+  <div id="social" hidden>
+    <div id="chatLog"></div>
+    <div id="chatBar">
+      <button id="chatBtn" title="Chat (Enter)">💬</button>
+      <button id="peopleBtn" title="Spieler online">👥 <span id="onlineCount">0</span></button>
+      <form id="chatRow" hidden><input id="chatInput" maxlength="200" autocomplete="off" placeholder="Nachricht … (/gift Name 50)"><button>➤</button></form>
+    </div>
+    <div id="people" hidden>
+      <div class="phead"><b>Spieler online</b><button id="peopleClose" class="ghost">✕</button></div>
+      <div id="peopleList" class="plist"></div>
+      <form id="giftForm" hidden>
+        <span id="giftTo"></span>
+        <input id="giftAmount" type="number" min="1" max="500" value="50" inputmode="numeric">
+        <button>🎁 Schenken</button>
+      </form>
+      <p id="giftInfo" class="hint"></p>
+      <div id="adminBox" hidden>
+        <b>👑 Admin</b>
+        <div class="row"><input id="adminName" placeholder="Name"><button type="button" data-cmd="unban" class="ghost">Entbannen</button><button type="button" data-cmd="bans" class="ghost">Bann-Liste</button></div>
+        <div class="row"><input id="adminSay" placeholder="Durchsage an alle"><button type="button" data-cmd="say" class="ghost">📢</button></div>
+      </div>
+    </div>
+  </div>
+  <div id="announce" hidden></div>
+
   <script type="module" src="/monster/monster.js"></script>
 </body>
 </html>

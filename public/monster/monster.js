@@ -1121,7 +1121,7 @@ let player = null, level = null, boss = null, fight = null;
 let T = 0, shake = 0, endTimer = 0, outcome = null, outcome_text = '';
 const input = { tx: 0, dragging: false, lastX: 0, keys: {} };
 let displayPower = 0;
-const online = { ws: null, id: 0, racing: false, level: 1, others: new Map(), queued: false, sendT: 0, rankT: 0, board: [], showingResults: false, finished: false };
+const online = { ws: null, id: 0, admin: false, who: [], giftTo: '', giftMax: 500, giftDaily: 1000, sentToday: 0, racing: false, level: 1, others: new Map(), queued: false, sendT: 0, rankT: 0, board: [], showingResults: false, finished: false };
 const curLevel = () => (online.racing ? online.level : save.level);
 
 function makePlayerMonster() {
@@ -1260,7 +1260,9 @@ canvas.addEventListener('pointermove', (e) => {
 });
 const endDrag = () => { input.dragging = false; };
 canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+const typing = () => document.activeElement?.tagName === 'INPUT';
 addEventListener('keydown', (e) => {
+  if (typing()) return;
   input.keys[e.code] = true;
   if ((e.code === 'Space' || e.code === 'Enter') && state === 'fight' && !e.repeat) { playerAttack(); e.preventDefault(); }
   if (state === 'fight' && !e.repeat) {
@@ -1565,10 +1567,11 @@ function connectOnline(name) {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/monster-ws`);
   online.ws = ws;
   ws.onopen = () => ws.send(JSON.stringify({ t: 'join', name, password: $('mpPw').value, skin: save.skin, level: save.level }));
+  online.name = name;
   ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } onNet(m); };
   ws.onclose = () => {
     if (online.ws !== ws) return;
-    online.ws = null;
+    online.ws = null; setSocial(false);
     if (online.racing || online.queued) {
       online.racing = false; online.queued = false; clearOthers(); hideLobby();
       $('result').hidden = true; setupLevel(); toMenu();
@@ -1600,8 +1603,34 @@ function renderBoard() {
 
 function onNet(m) {
   switch (m.t) {
-    case 'error': hideLobby(); toMenu(); $('mpErr').textContent = m.text; online.ws?.close(); online.ws = null; break;
-    case 'welcome': online.id = m.id; online.board = m.board || []; queueOnline(); break;
+    case 'error': hideLobby(); toMenu(); $('mpErr').textContent = m.text; online.ws?.close(); online.ws = null; setSocial(false); break;
+    case 'welcome':
+      online.id = m.id; online.board = m.board || []; online.admin = !!m.admin;
+      online.giftMax = m.giftMax; online.giftDaily = m.giftDaily; online.sentToday = m.sentToday || 0;
+      setSocial(true); queueOnline();
+      if (online.admin) chatLine('sys', '', '👑 Admin: /kick · /ban · /unban · /bans · /say · /coins Name Anzahl');
+      break;
+    case 'chat': chatLine(m.sys ? 'sys' : m.admin ? 'admin' : '', m.sys ? '' : m.from, m.text); break;
+    case 'announce': announce(m.text); break;
+    case 'who': online.who = m.players; $('onlineCount').textContent = m.players.length; renderPeople(); break;
+    case 'kicked': {
+      const ws = online.ws; online.ws = null; ws?.close(); setSocial(false);
+      online.racing = false; online.queued = false; online.showingResults = false; clearOthers(); hideLobby();
+      $('result').hidden = true; setupLevel(); toMenu(); $('mpErr').textContent = m.text;
+      break;
+    }
+    case 'gift_in':
+      save.coins += m.amount; persist(); renderMenu();
+      chatLine('gift', '', `🎁 ${m.from} hat dir ${m.amount} Münzen geschenkt${m.offline ? ' (während du offline warst)' : ''}!`);
+      popup(`🎁 +${m.amount}`, 'gene', `Münzen von ${esc(m.from)}`); sfx.good();
+      break;
+    case 'gift_ok':
+      if (!m.free) { save.coins = Math.max(0, save.coins - m.amount); persist(); renderMenu(); }
+      online.sentToday = m.sentToday ?? online.sentToday;
+      chatLine('gift', '', `🎁 Du hast ${m.to} ${m.amount} Münzen geschenkt${m.offline ? ' (kommt beim nächsten Login an)' : ''}.`);
+      $('giftForm').hidden = true; online.giftTo = ''; renderPeople();
+      break;
+    case 'gift_fail': chatLine('sys', '', '🎁 ' + m.text); $('giftInfo').textContent = m.text; break;
     case 'lobby': {
       if (!online.queued) break;
       renderLobbyList(m.players);
@@ -1623,6 +1652,76 @@ function onNet(m) {
     case 'stats': break;
   }
 }
+
+function setSocial(on) {
+  $('social').hidden = !on; document.body.classList.toggle('online', on);
+  if (!on) { $('people').hidden = true; $('chatRow').hidden = true; $('social').classList.remove('open'); }
+  $('adminBox').hidden = !online.admin;
+}
+function chatLine(cls, from, text) {
+  const d = document.createElement('div');
+  d.className = cls;
+  d.innerHTML = from ? `<b>${online.who.find((w) => w.name === from)?.admin || cls === 'admin' ? '👑 ' : ''}${esc(from)}:</b> ${esc(text)}` : esc(text);
+  $('chatLog').append(d);
+  while ($('chatLog').children.length > 30) $('chatLog').firstChild.remove();
+}
+let announceTimer = null;
+function announce(text) {
+  $('announce').textContent = '📢 ' + text; $('announce').hidden = false;
+  chatLine('sys', '', '📢 ' + text);
+  clearTimeout(announceTimer); announceTimer = setTimeout(() => ($('announce').hidden = true), 6000);
+}
+function openChat(on = $('chatRow').hidden) {
+  $('chatRow').hidden = !on; $('social').classList.toggle('open', on);
+  if (on) $('chatInput').focus(); else $('chatInput').blur();
+}
+$('chatBtn').addEventListener('click', () => openChat());
+$('chatRow').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = $('chatInput').value.trim();
+  if (text) {
+    const g = /^\/(gift|schenken)\s+(\S+)\s+(\d+)/.exec(text);
+    if (g) sendGift(g[2], +g[3]);
+    else net({ t: 'chat', text });
+  }
+  $('chatInput').value = ''; openChat(false);
+});
+addEventListener('keydown', (e) => {
+  if (!online.ws || $('social').hidden) return;
+  if (e.code === 'Enter' && !typing()) { openChat(true); e.preventDefault(); }
+  else if (e.code === 'Escape' && document.activeElement === $('chatInput')) openChat(false);
+});
+$('peopleBtn').addEventListener('click', () => { $('people').hidden = !$('people').hidden; renderPeople(); });
+$('peopleClose').addEventListener('click', () => ($('people').hidden = true));
+function renderPeople() {
+  if ($('people').hidden) return;
+  $('peopleList').innerHTML = online.who.map((w) => {
+    const me = w.name.toLowerCase() === (online.name || '').toLowerCase();
+    const adminBtns = online.admin && !me && !w.admin ? `<button class="ghost" data-act="kick" data-name="${esc(w.name)}" title="Kicken">👢</button><button class="ghost" data-act="ban" data-name="${esc(w.name)}" title="Bannen">⛔</button>` : '';
+    return `<div class="${me ? 'me' : ''}"><b>${w.admin ? '👑 ' : ''}${esc(w.name)}</b>${w.racing ? '<small>🏃</small>' : ''}${me ? '<small>du</small>' : `<button data-act="gift" data-name="${esc(w.name)}" title="Münzen schenken">🎁</button>${adminBtns}`}</div>`;
+  }).join('');
+  const left = Math.max(0, online.giftDaily - online.sentToday);
+  $('giftInfo').textContent = online.admin ? '👑 Als Admin verschenkst du Münzen ohne Limit (sie kosten dich nichts).' : `Du hast ${save.coins} 🪙 · heute noch ${left} verschenkbar (max. ${online.giftMax} pro Geschenk)`;
+}
+$('peopleList').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const name = b.dataset.name;
+  if (b.dataset.act === 'gift') { online.giftTo = name; $('giftTo').textContent = `An ${name}:`; $('giftForm').hidden = false; $('giftAmount').max = online.admin ? 100000 : online.giftMax; $('giftAmount').focus(); }
+  else if (b.dataset.act === 'kick' && confirm(`${name} kicken?`)) net({ t: 'kick', name });
+  else if (b.dataset.act === 'ban' && confirm(`${name} bannen?`)) net({ t: 'ban', name });
+});
+$('giftForm').addEventListener('submit', (e) => { e.preventDefault(); sendGift(online.giftTo, Math.floor(+$('giftAmount').value)); });
+function sendGift(to, amount) {
+  if (!online.admin && amount > save.coins) { $('giftInfo').textContent = `Du hast nur ${save.coins} Münzen.`; chatLine('sys', '', `🎁 Du hast nur ${save.coins} Münzen.`); return; }
+  net({ t: 'gift', to, amount });
+}
+$('adminBox').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const name = $('adminName').value.trim();
+  if (b.dataset.cmd === 'unban' && name) net({ t: 'chat', text: `/unban ${name}` });
+  if (b.dataset.cmd === 'bans') net({ t: 'chat', text: '/bans' });
+  if (b.dataset.cmd === 'say' && $('adminSay').value.trim()) { net({ t: 'chat', text: `/say ${$('adminSay').value.trim()}` }); $('adminSay').value = ''; }
+});
 
 function clearOthers() {
   for (const o of online.others.values()) { o.mon.dispose(); o.label.dispose(); }
@@ -1767,7 +1866,7 @@ function setPaused(on) {
 $('pauseBtn').addEventListener('click', () => setPaused(!paused));
 $('pause').addEventListener('click', () => setPaused(false));
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
-addEventListener('keydown', (e) => { if (e.code === 'Escape' || e.code === 'KeyP') setPaused(!paused); });
+addEventListener('keydown', (e) => { if (!typing() && (e.code === 'Escape' || e.code === 'KeyP')) setPaused(!paused); });
 function frame() {
   if (paused) { scene.render(); return; }
   const rdt = Math.min(0.05, engine.getDeltaTime() / 1000);

@@ -61,6 +61,9 @@ Im Menü Namen eingeben und **„Online-Rennen“** drücken:
 - **Gleiche Chancen:** Online zählen keine Labor-Upgrades. Der Server prüft Tempo, Gene und Kraft (höchstens das, was die beste Route hergibt)
 - **Sieg:** Wer im Ziel die meiste Kraft hat, gewinnt. Ausgeschiedene landen hinter allen, die das Ziel erreicht haben. 25 Sekunden nach dem Ersten wird gewertet
 - **Belohnung & Bestenliste:** Münzen je nach Platz (80/50/30/15). Siege, Podestplätze und die beste Kraft werden dauerhaft gespeichert (SQLite: `data/monster.db` bzw. Durable Object `MonsterRoom`)
+- **Chat:** 💬 unten rechts oder Enter. Mit 👥 öffnet sich die Liste aller Spieler, die gerade online sind
+- **Münzen verschenken:** In der Spielerliste auf 🎁 tippen oder im Chat `/gift Name 50` schreiben. Erlaubt sind höchstens 500 pro Geschenk und 1000 pro Tag, weil die Münzen im Browser liegen. Spieler, die gerade offline sind, bekommen das Geschenk beim nächsten Login
+- **Admin (`dranoelgaming`, mit Passwort):** In der Spielerliste gibt es 👢 Kicken und ⛔ Bannen, außerdem Entbannen, Bann-Liste und 📢 Durchsage. Im Chat gehen `/kick Name`, `/ban Name`, `/unban Name`, `/bans`, `/say Text` und `/coins Name Anzahl` (Münzen ohne Limit). Banns werden dauerhaft gespeichert
 - Server-Logik: `server/monster.js` (Transport-unabhängig), Test: `test/monsterServer.test.js`
 
 | Eingabe | Aktion |
