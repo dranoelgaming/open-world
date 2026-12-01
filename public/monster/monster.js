@@ -1479,7 +1479,7 @@ function updateEnd(dt) {
       const consolation = Math.round(coinsFor(save.level, P) * 0.25);
       save.coins += consolation; persist();
       $('resTitle').textContent = outcome === 'dead' ? '💀 ' + outcome_text : '💀 NIEDERLAGE';
-      $('resText').innerHTML = outcome === 'dead' ? 'Weiche Fallen und zu starken Monstern aus.' : `${boss.name} war zu stark: ${P} gegen ${boss.power}<br>Tipp: mehr Gene sammeln und schneller tippen!`
+      $('resText').innerHTML = outcome === 'dead' ? 'Weiche Fallen und zu starken Monstern aus.' : `${boss.name} war zu stark: ${P} gegen ${boss.power}<br>Tipp: mehr Gene sammeln und schneller tippen!`;
       $('resText').innerHTML += `<br>+${consolation} 🪙 Trost-Münzen · im Labor aufrüsten!`;
       $('resNext').textContent = 'Nochmal versuchen';
     }
