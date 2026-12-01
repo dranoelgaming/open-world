@@ -121,8 +121,8 @@ pipeline.imageProcessing.vignetteEnabled = true; pipeline.imageProcessing.vignet
 pipeline.imageProcessing.vignetteColor = new B.Color4(0.12, 0.02, 0, 0);
 pipeline.bloomEnabled = Q !== 'low'; pipeline.bloomThreshold = 0.75; pipeline.bloomWeight = 0.45; pipeline.bloomKernel = 64; pipeline.bloomScale = 0.5;
 pipeline.sharpenEnabled = Q !== 'low'; if (pipeline.sharpenEnabled) pipeline.sharpen.edgeAmount = 0.25;
-pipeline.grainEnabled = Q === 'high'; if (pipeline.grainEnabled) { pipeline.grain.intensity = 5; pipeline.grain.animated = true; }
-pipeline.chromaticAberrationEnabled = Q === 'high'; if (pipeline.chromaticAberrationEnabled) pipeline.chromaticAberration.aberrationAmount = 12;
+pipeline.grainEnabled = Q === 'high'; if (pipeline.grainEnabled) { pipeline.grain.intensity = 3; pipeline.grain.animated = true; }
+pipeline.chromaticAberrationEnabled = Q === 'high'; if (pipeline.chromaticAberrationEnabled) pipeline.chromaticAberration.aberrationAmount = 2.5;
 if (Q === 'high') {
   const ssao = new B.SSAO2RenderingPipeline('ssao', scene, { ssaoRatio: 0.5, blurRatio: 0.5 }, [camera]);
   ssao.radius = 1.0; ssao.totalStrength = 1.1; ssao.samples = 12; ssao.maxZ = 90; ssao.expensiveBlur = true;
@@ -897,13 +897,13 @@ function buildLevelGeometry(L) {
 }
 
 function buildArena(L) {
-  if (arena) { arena.lights.forEach((l) => l.dispose()); arena.fires.forEach((f) => f.dispose()); arena.meshes.forEach((m) => m.dispose()); }
+  if (arena) { arena.lights.forEach((l) => l.dispose()); arena.fires.forEach((f) => f.dispose()); arena.meshes.forEach((m) => m.dispose()); arena.floorMat.dispose(false, true); }
   const c = L + 20, R = 17;
   const meshes = [], fires = [], lights = [];
   const floor = B.MeshBuilder.CreateDisc('arenaFloor', { radius: R, tessellation: 72 }, scene);
   floor.rotation.x = Math.PI / 2; floor.position.set(0, 0.02, c);
   const fm = trackMat.clone('arenaMat');
-  for (const k of ['albedoTexture', 'bumpTexture', 'metallicTexture']) { fm[k] = trackMat[k].clone(); fm[k].uScale = fm[k].vScale = 7; }
+  for (const k of ['albedoTexture', 'bumpTexture', 'metallicTexture']) fm[k].uScale = fm[k].vScale = 7;
   floor.material = fm; floor.receiveShadows = true; meshes.push(floor);
   const base = B.MeshBuilder.CreateCylinder('arenaBase', { diameterTop: R * 2, diameterBottom: R * 2.3, height: 16, tessellation: 72, subdivisions: 6 }, scene);
   base.position.set(0, -8.02, c); organic(base, null, { amp: 0.3, freq: 0.6 });
@@ -927,7 +927,7 @@ function buildArena(L) {
     const l = new B.PointLight('fireLight', new V3(s * 11, 9, c), scene);
     l.diffuse = new C3(1, 0.5, 0.15); l.intensity = 0; l.range = 40; lights.push(l);
   }
-  arena = { c, R, meshes, fires, lights };
+  arena = { c, R, meshes, fires, lights, floorMat: fm };
 }
 
 // =====================================================================
@@ -1561,7 +1561,7 @@ if (location.search.includes('debug')) window.mm = {
   get state() { return state; }, get player() { return player; }, get level() { return level; }, get boss() { return boss; }, get fight() { return fight; },
   setGenes(g) { player.genes = { ...player.genes, ...g }; player.mon.setGenes(player.genes); updateGenesHud(); },
   setMass(m) { player.mass = m; player.size = sizeOf(m); }, jump(z) { player.z = z; }, attack: () => playerAttack(),
-  T: (t) => (T = t), scene,
+  T: (t) => (T = t), scene, setup: () => setupLevel(),
 };
 
 // =====================================================================
