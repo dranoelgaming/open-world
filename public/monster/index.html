@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#120806">
+  <title>Monster Morph</title>
+  <link rel="stylesheet" href="/monster/style.css">
+  <script src="/lib/babylonjs/babylon.js"></script>
+  <script src="/lib/babylonjs-materials/babylonjs.materials.min.js"></script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- Hauptmenü -->
+  <div id="menu" class="screen">
+    <div class="card">
+      <h1>MONSTER <span>MORPH</span></h1>
+      <p class="sub">Wachse. Verwandle dich. Besiege den Boss.</p>
+      <div class="stats"><div><small>Level</small><b id="mLevel">1</b></div><div><small>Münzen</small><b id="mCoins">0</b></div></div>
+      <h3>Dein Monster</h3>
+      <div id="skins" class="skins"></div>
+      <h3>Labor</h3>
+      <div id="shop" class="shop"></div>
+      <label>Grafik
+        <select id="quality"><option value="high">Ultra</option><option value="medium">Mittel</option><option value="low">Niedrig</option></select>
+      </label>
+      <button id="play" class="big">Lade …</button>
+      <p class="hint kbd-only">Steuern: Maus ziehen oder A/D · Boss-Kampf: Leertaste/Klick hämmern</p>
+      <p class="hint touch-only">Steuern: Finger nach links/rechts ziehen · Boss-Kampf: schnell tippen</p>
+      <p class="hint"><a href="/">← Open World</a> · <a href="/bike/">Mountainbike 3D</a></p>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" hidden>
+    <div id="progress"><div id="progressFill"></div><span id="lvlTag">Level 1</span></div>
+    <div id="powerBox"><small>KRAFT</small><b id="power">0</b></div>
+    <div id="genes"></div>
+    <div id="popup"></div>
+    <div id="fight" hidden>
+      <div class="bar"><span>DU</span><div><i id="hpP"></i></div><b id="hpPn"></b></div>
+      <div class="bar boss"><span>BOSS</span><div><i id="hpB"></i></div><b id="hpBn"></b></div>
+    </div>
+    <div id="tapHint" hidden>TIPPEN!</div>
+  </div>
+
+  <!-- Ergebnis -->
+  <div id="result" class="screen dim" hidden>
+    <div class="card">
+      <h1 id="resTitle"></h1>
+      <p id="resText" class="sub"></p>
+      <button id="resNext" class="big"></button>
+      <button id="resMenu" class="ghost">Menü</button>
+    </div>
+  </div>
+
+  <script type="module" src="/monster/monster.js"></script>
+</body>
+</html>

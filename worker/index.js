@@ -62,6 +62,7 @@ export default {
     if (url.pathname === '/ws') return env.ROOM.get(env.ROOM.idFromName('main')).fetch(request);
     if (url.pathname === '/bike-ws') return env.BIKE.get(env.BIKE.idFromName('main')).fetch(request);
     if (url.pathname === '/bike') return Response.redirect(url.origin + '/bike/', 301);
+    if (url.pathname === '/monster') return Response.redirect(url.origin + '/monster/', 301);
     if (url.pathname === '/health') return new Response('ok');
     if (CDN[url.pathname]) {
       const r = await fetch(CDN[url.pathname], { cf: { cacheEverything: true, cacheTtl: 86400 } });

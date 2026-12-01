@@ -39,6 +39,22 @@ Unter **`/bike/`** (lokal http://localhost:3000/bike/) läuft ein eigenes Fahrra
 Auf Handy/Tablet: Regler links unten = lenken, Knöpfe rechts (BREMSE, ⬆, ↺, ↻, TRICKS, 🚶, 📷).
 Admin (`dranoelgaming`) im Chat: `/kick Name`, `/ban Name`, `/unban Name`, `/say Text`.
 
+## 👹 Monster Morph
+
+Unter **`/monster/`** (lokal http://localhost:3000/monster/) läuft ein 3D-Runner: Dein Monster rennt über einen Steindamm durch einen Lava-Canyon und verwandelt sich unterwegs.
+
+- **Wachsen:** DNA-Kugeln einsammeln, durch Tore laufen (`+15`, `×2`, aber auch `−10`, `÷2`) und kleinere Monster fressen. Zu starke Monster (rote Zahl) und Fallen (Stachelwalze, Pendelhammer, Bodenstacheln) kosten Masse
+- **Verwandeln:** Gen-Tore geben sichtbare Körperteile, und jede Stufe erhöht die Kraft um 20 %: Hörner, Stacheln, Krallen, Panzer, Schwanz, Flügel
+- **Boss:** Am Ende wartet ein Boss in einer Arena mit Feuerschalen. Der Kampf läuft automatisch; wer schnell tippt (Leertaste/Klick), schlägt öfter zu
+- **Fortschritt:** Unendlich viele Level (die Stärke des Bosses wird pro Level aus der bestmöglichen Route berechnet), Münzen und Labor-Upgrades. Der Spielstand liegt im Browser (localStorage)
+- **Grafik:** prozedurale Monster mit Schuppenhaut (Voronoi-Normalmap, Clearcoat), Poly-Haven-Felstexturen, glühende Lava mit Bloom, weiche Schatten, ACES-Tonemapping, SSAO auf „Ultra“. Töne werden synthetisch erzeugt (WebAudio)
+- Regeln und Streckenerzeugung stehen in `shared/monster.js` (getestet in `test/monster.test.js`), Grafik und Spielablauf in `public/monster/monster.js`
+
+| Eingabe | Aktion |
+|---|---|
+| Maus/Finger ziehen, A/D, ←/→ | nach links/rechts laufen |
+| Leertaste, Klick, Tippen | im Boss-Kampf zuschlagen |
+
 ## Steuerung (Open World)
 
 Nur Ich-Perspektive.
