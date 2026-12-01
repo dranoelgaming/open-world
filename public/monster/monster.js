@@ -472,9 +472,14 @@ class Monster {
       }
       this.legs.push({ hip, knee, ankle });
     }
+    this.meshes = this.merge(this.meshes);
   }
 
   setGenes(genes) {
+    this.buildGenes(genes);
+    this.geneMeshes = this.merge(this.geneMeshes, new Set([this.tailMesh, ...this.tailDeco.map((d) => d.m)]));
+  }
+  buildGenes(genes) {
     for (const m of this.geneMeshes) disposeMesh(m);
     for (const n of [...this.tail, ...this.wings]) n.dispose();
     this.geneMeshes = []; this.tail = []; this.wings = [];
@@ -596,6 +601,35 @@ class Monster {
       pts.push(new V3(Math.sin(t * 3 - i * 0.45 + this.phase * 0.5) * 0.35 * k * k, 0.12 - i * seg * 0.42 + k * k * 0.75 + Math.sin(t * 2 - i * 0.3) * 0.04 * k, -0.24 - i * seg));
     }
     return pts;
+  }
+  /** Teile am selben Gelenk mit gleichem Material zu einem Mesh zusammenfassen (weniger Zeichenaufrufe). */
+  merge(list, skip = new Set()) {
+    const groups = new Map(), keep = [];
+    for (const m of list) {
+      const par = m.parent;
+      if (skip.has(m) || m.getChildMeshes().length || !par || par instanceof B.AbstractMesh) { keep.push(m); continue; }
+      const key = par.uniqueId + '|' + m.material.uniqueId;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(m);
+    }
+    for (const g of groups.values()) {
+      if (g.length < 2 || !g.every((m) => m.isVerticesDataPresent(B.VertexBuffer.UVKind))) { keep.push(...g); continue; }
+      const anyCol = g.some((m) => m.isVerticesDataPresent(B.VertexBuffer.ColorKind));
+      let vd = null;
+      for (const m of g) {
+        if (anyCol && !m.isVerticesDataPresent(B.VertexBuffer.ColorKind)) m.setVerticesData(B.VertexBuffer.ColorKind, new Float32Array(m.getTotalVertices() * 4).fill(1));
+        const q = m.rotationQuaternion || B.Quaternion.FromEulerVector(m.rotation);
+        const d = B.VertexData.ExtractFromMesh(m, true, true);
+        d.transform(B.Matrix.Compose(m.scaling, q, m.position));
+        if (vd) vd.merge(d, true); else vd = d;
+      }
+      const nm = new B.Mesh('part', scene);
+      vd.applyToMesh(nm); nm.parent = g[0].parent;
+      const mat = g[0].material;
+      for (const m of g) disposeMesh(m);
+      this.add(nm, mat, keep);
+    }
+    return keep;
   }
   setSize(s) { this.size = s; }
   get radius() { return 0.6 * this.size; }
@@ -1580,7 +1614,7 @@ if (location.search.includes('debug')) window.mm = {
   get state() { return state; }, get player() { return player; }, get level() { return level; }, get boss() { return boss; }, get fight() { return fight; },
   setGenes(g) { player.genes = { ...player.genes, ...g }; player.mon.setGenes(player.genes); updateGenesHud(); },
   setMass(m) { player.mass = m; player.size = sizeOf(m); }, jump(z) { player.z = z; }, attack: () => playerAttack(),
-  T: (t) => (T = t), scene, setup: () => setupLevel(), steer: (x) => { input.tx = x; player.x = x; },
+  T: (t) => (T = t), scene, setup: () => setupLevel(), steer: (x) => { input.tx = x; player.x = x; }, newMonster: (g) => new Monster(g, 0),
 };
 
 // =====================================================================
