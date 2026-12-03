@@ -39,6 +39,14 @@ Unter **`/bike/`** (lokal http://localhost:3000/bike/) läuft ein eigenes Fahrra
 Auf Handy/Tablet: Regler links unten = lenken, Knöpfe rechts (BREMSE, ⬆, ↺, ↻, TRICKS, 🚶, 📷).
 Admin (`dranoelgaming`) im Chat: `/kick Name`, `/ban Name`, `/unban Name`, `/say Text`.
 
+## 👑 Admin-Werkzeuge im Fahrrad- und Skate-Simulator
+
+Im Menü unten auf **„👑 Admin-Login“** tippen (oder **F2** drücken). Name `dranoelgaming` und als Admin-Code das Admin-Passwort des Servers (`ADMIN_PASSWORD`) eingeben. Der Server prüft das über `POST /api/admin`. Nach 5 falschen Versuchen ist die Adresse 10 Minuten gesperrt. Der Login gilt, bis der Browser-Tab geschlossen wird.
+
+- **Fahrrad-Simulator:** Geld (+1.000/+10.000 €), alle Räder, alle Upgrades, Superkraft ×3, unendliche Ausdauer, unverwundbar, Verkehr an/aus, Teleport (Stadtmitte, Zeitfahr-Start, Auftrag, höchster Punkt), Tageszeit, Auftrag sofort erledigen, Spielstand zurücksetzen
+- **Skate-Simulator:** Geld, alle Boards, Können auf Maximum, alle Ziele, Mondschwerkraft, kein Sturz, Mega-Sprung und Tempo, +60 s Session-Zeit, alle goldenen Rollen, Teleport (Quarterpipe, Halfpipe, Treppe, Funbox), Spielstand zurücksetzen
+- Hinweis: Beide Spiele speichern im Browser. Der Code schützt das Admin-Menü, aber wer sich auskennt, kann seinen eigenen Spielstand im Browser trotzdem ändern
+
 ## 🛹 Skate-Simulator
 
 Unter **`/skate/`** (lokal http://localhost:3000/skate/) läuft ein Skate-Simulator für eine Person:

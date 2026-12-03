@@ -3,6 +3,7 @@ import {
   BIKES, BIKE_ORDER, UPGRADES, WORLD, CITY_HALF, streetPos, newRider, stepRider, autoGear, cadenceOf, maxSteer, leanAngle,
   buildWorld, collideBuildings, makeJob, jobReward, raceReward, fmtTime, rng, fbm,
 } from '/shared/fahrrad.js';
+import { setupAdmin } from '/admin.js';
 
 const B = window.BABYLON;
 const V3 = B.Vector3, Q4 = B.Quaternion, C3 = B.Color3, M4 = B.Matrix;
@@ -904,6 +905,7 @@ const player = {
 };
 player.rider.bike = save.bike;
 let mode = 'free'; // free | pickup | deliver | race
+const cheat = { boost: false, stamina: false, god: false };
 let job = null, jobTimer = 0, damage = 0, jobsDone = 0, offer = null;
 let race = null;
 let camMode = 0; // 0 Verfolger, 1 Weit, 2 Helm, 3 Seite
@@ -1103,6 +1105,7 @@ function respawn(crash) {
 }
 function crash(reason) {
   if (player.crashed) return;
+  if (cheat.god) { player.rider.speed = 0; if (reason.includes('Wasser')) respawn(false); return; }
   player.crashed = 2.2; player.fallDir = player.steer >= 0 ? 1 : -1;
   audio.crash();
   if (navigator.vibrate) navigator.vibrate(120);
@@ -1147,7 +1150,8 @@ function physics(dt) {
     if (player.shiftCool <= 0) { const g = autoGear(Math.max(r.speed, 0), bk, r.gear); if (g !== r.gear) { r.gear = g; player.shiftCool = 0.45; audio.click(); } }
   }
   const before = r.speed;
-  player.rider = stepRider(r, { pedal, brake, sprint }, dt, { slope: slope / Math.sqrt(1 + slope * slope), surface, up: save.up });
+  player.rider = stepRider(r, { pedal, brake, sprint }, dt, { slope: slope / Math.sqrt(1 + slope * slope), surface, up: save.up, boost: cheat.boost ? 3 : 1 });
+  if (cheat.stamina) player.rider.stamina = 1;
   const v = player.rider.speed;
   // Lenkung
   const target = steerIn * maxSteer(Math.abs(v), bk);
@@ -1552,5 +1556,41 @@ scene.onBeforeRenderObservable.add(() => {
 
 engine.runRenderLoop(() => scene.render());
 window.__fahrrad = { player, world, cars }; // zum Testen
+
+// =====================================================================
+// 👑 Admin-Werkzeuge (nur dranoelgaming mit Admin-Code)
+// =====================================================================
+function teleport(x, z, heading = player.heading) {
+  player.x = x; player.z = z; player.heading = heading; player.crashed = 0; player.fall = 0;
+  player.rider = { ...player.rider, speed: 0 };
+  player.safe = { x, z, heading };
+  camPos.set(x - Math.sin(heading) * 4, groundY(x, z) + 2, z - Math.cos(heading) * 4);
+}
+setupAdmin({
+  menuCard: document.querySelector('#menu .card'),
+  notify: (m) => toast(m, 'info'),
+  tools: [
+    { section: 'Geld & Sachen' },
+    { label: '💶 +1.000 €', run: () => { addMoney(1000); renderMenu(); return '+1.000 €'; } },
+    { label: '💰 +10.000 €', run: () => { addMoney(10000); renderMenu(); return '+10.000 €'; } },
+    { label: '🚲 Alle Räder', run: () => { save.owned = [...BIKE_ORDER]; persist(); renderMenu(); return 'Alle Räder freigeschaltet'; } },
+    { label: '💪 Alles trainiert', run: () => { for (const [k, u] of Object.entries(UPGRADES)) save.up[k] = u.max; persist(); buildBike(save.bike); renderMenu(); return 'Alle Upgrades auf Maximum'; } },
+    { section: 'Kräfte' },
+    { label: 'Superkraft (×3)', toggle: true, get: () => cheat.boost, set: (v) => (cheat.boost = v) },
+    { label: 'Unendliche Ausdauer', toggle: true, get: () => cheat.stamina, set: (v) => (cheat.stamina = v) },
+    { label: 'Unverwundbar', toggle: true, get: () => cheat.god, set: (v) => (cheat.god = v) },
+    { label: 'Verkehr', toggle: true, get: () => cars.length > 0, set: (v) => { trafficCount = v ? 16 : 0; $('traffic').value = String(trafficCount); spawnCars(trafficCount); } },
+    { section: 'Teleport' },
+    { label: '🏙️ Stadtmitte', close: true, run: () => teleport(world.spawn.x, world.spawn.z, 0) },
+    { label: '🏁 Zeitfahr-Start', close: true, run: () => { const p = world.loopPts[(world.raceStart.i + world.loopPts.length - 6) % world.loopPts.length]; teleport(p[0], p[2], Math.atan2(world.raceStart.x - p[0], world.raceStart.z - p[2])); } },
+    { label: '📦 Zum Auftrag', close: true, run: () => { if (!job) return 'Kein Auftrag aktiv'; const t = mode === 'pickup' ? job.from : job.to; teleport(t.x + 1, t.z + 1); } },
+    { label: '⛰️ Höchster Punkt', close: true, run: () => { let b = world.loopPts[0]; for (const p of world.loopPts) if (p[1] > b[1]) b = p; teleport(b[0], b[2]); } },
+    { section: 'Welt' },
+    { label: '☀️ Tageszeit wechseln', run: () => { const o = ['morning', 'noon', 'evening']; daytime = o[(o.indexOf(daytime) + 1) % 3]; setSetting('daytime', daytime); $('daytime').value = daytime; applyDaytime(); return { morning: 'Morgen', noon: 'Mittag', evening: 'Abendsonne' }[daytime]; } },
+    { label: '✅ Auftrag erledigen', close: true, run: () => { if (!job) return 'Kein Auftrag aktiv'; mode = 'deliver'; jobTimer = 0; teleport(job.to.x, job.to.z); } },
+    { section: 'Spielstand' },
+    { label: '🗑️ Zurücksetzen', run: () => { if (!confirm('Wirklich den ganzen Spielstand löschen?')) return ''; save = { ...DEFAULT, up: { ...DEFAULT.up }, owned: ['stadt'], colors: {} }; persist(); selectBike('stadt'); renderMenu(); return 'Spielstand zurückgesetzt'; } },
+  ],
+});
 scene.executeWhenReady(() => { $('play').disabled = false; $('play').textContent = '▶ Losfahren'; });
 $('play').disabled = true;

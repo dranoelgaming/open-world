@@ -88,12 +88,13 @@ export function stepRider(r, input, dt, env = {}) {
   const pedal = Math.max(0, Math.min(1, input.pedal || 0));
   const tiredness = 0.35 + 0.65 * Math.min(1, r.stamina / 0.35); // unter 35 % Ausdauer wird es zäh
   const sprint = input.sprint && r.stamina > 0.05 ? 2.2 : 1;
-  const power = pedal * 0.8 * riderPower(up) * sprint * cadenceEfficiency(cadence) * tiredness;
+  const boost = env.boost || 1; // Admin: Superkraft
+  const power = pedal * 0.8 * riderPower(up) * sprint * cadenceEfficiency(cadence) * tiredness * boost;
   let motor = 0;
   if (bike.assist && pedal > 0 && r.speed < ASSIST_LIMIT) motor = bike.assist * Math.min(1, (ASSIST_LIMIT - r.speed) / 1.5);
   const v = Math.max(r.speed, 0);
   // Bei wenig Tempo begrenzt das Drehmoment an der Kurbel (kleiner Gang = mehr Kraft am Rad)
-  const torque = 58 * pedal * (sprint > 1 ? 1.6 : 1) * (1 + 0.08 * (up.legs || 0)) * tiredness;
+  const torque = 58 * pedal * (sprint > 1 ? 1.6 : 1) * (1 + 0.08 * (up.legs || 0)) * tiredness * boost;
   const drive = Math.min(power / Math.max(v, 0.3), torque / (bike.gears[r.gear] * bike.wheel)) + motor / Math.max(v, 1.5);
 
   // Widerstände

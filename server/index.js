@@ -11,6 +11,7 @@ import { createGame } from './game.js';
 import { createBikeGame } from './bike.js';
 import { createMonsterGame } from './monster.js';
 import { externalAssetUrl } from '../shared/assets.js';
+import { createAdminCheck } from './adminCheck.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 3000);
@@ -30,6 +31,12 @@ const monster = createMonsterGame({ store: monsterStore, adminPassword, fast: pr
 
 const app = express();
 app.get('/health', (_req, res) => res.send('ok'));
+// Admin-Login für Fahrrad- und Skate-Simulator
+const adminCheck = createAdminCheck({ adminPassword });
+app.post('/api/admin', express.json({ limit: '2kb' }), (req, res) => {
+  const r = adminCheck(req.ip || 'x', req.body);
+  res.status(r.status).json(r.body);
+});
 app.use(express.static(path.join(root, 'public')));
 app.use('/shared', express.static(path.join(root, 'shared')));
 app.use('/lib/babylonjs', express.static(path.join(root, 'node_modules/babylonjs')));

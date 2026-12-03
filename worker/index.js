@@ -9,6 +9,9 @@ import { createMonsterGame } from '../server/monster.js';
 import { createMonsterStore } from '../server/monsterStore.js';
 import { FILES, BABYLON_VERSION } from './static.gen.js';
 import { externalAssetUrl } from '../shared/assets.js';
+import { createAdminCheck } from '../server/adminCheck.js';
+
+let adminCheck = null;
 
 // Babylon.js kommt vom npm-CDN (genau die Version aus package-lock), alles andere ist eingebettet.
 const CDN = {
@@ -81,6 +84,13 @@ export default {
     if (url.pathname === '/fahrrad') return Response.redirect(url.origin + '/fahrrad/', 301);
     if (url.pathname === '/skate') return Response.redirect(url.origin + '/skate/', 301);
     if (url.pathname === '/health') return new Response('ok');
+    if (url.pathname === '/api/admin' && request.method === 'POST') {
+      adminCheck ||= createAdminCheck({ adminPassword: env.ADMIN_PASSWORD });
+      let body = null;
+      try { body = JSON.parse((await request.text()).slice(0, 2048)); } catch {}
+      const r = adminCheck(request.headers.get('cf-connecting-ip') || 'x', body);
+      return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } });
+    }
     if (CDN[url.pathname]) {
       const r = await fetch(CDN[url.pathname], { cf: { cacheEverything: true, cacheTtl: 86400 } });
       return new Response(r.body, { status: r.status, headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=86400' } });

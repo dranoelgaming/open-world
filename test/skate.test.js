@@ -78,3 +78,14 @@ test('Combos: Wiederholungen zählen weniger', () => {
   assert.equal(comboValue(c), 1200);
   assert.ok(GOALS.length >= 8 && new Set(GOALS.map((g) => g.id)).size === GOALS.length);
 });
+
+test('Admin-Schalter: Mondschwerkraft und kein Sturz', () => {
+  let s = newSkater(); s.vz = -3;
+  const jump = (sk) => { let top = 0; for (let i = 0; i < 400; i++) { stepSkater(sk, { ollie: i === 0 }, dt); top = Math.max(top, sk.y); } return top; };
+  const normal = jump(s);
+  s = newSkater(); s.vz = -3; s.cheat = { grav: 0.4 };
+  assert.ok(jump(s) > normal * 2, 'höher springen');
+  s = newSkater(); s.vz = -5; s.cheat = { noBail: true };
+  const ev = run(s, 1.5, (t) => ({ ollie: t < dt, steer: t < 0.2 ? 1 : 0 }));
+  assert.ok(!ev.some((e) => e.type === 'bail'), 'schief landen ohne Sturz');
+});

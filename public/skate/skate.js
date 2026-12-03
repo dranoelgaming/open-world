@@ -4,6 +4,7 @@ import {
   heightAt, gradAt, elemHeight, qpTop, newSkater, stepSkater, newCombo, addTrick, comboValue, comboMult,
   upgradeCost, sessionMoney,
 } from '/shared/skate.js';
+import { setupAdmin } from '/admin.js';
 
 const B = window.BABYLON;
 const V3 = B.Vector3, Q4 = B.Quaternion, C3 = B.Color3;
@@ -461,6 +462,7 @@ let sessionT = 0, sessionScore = 0, freeScore = 0, rollsGot = new Set();
 let combo = null, bankT = 0, airAdded = false, comboShowT = 0;
 let paused = true;
 let camMode = 0;
+const cheat = { grav: 1, noBail: false, mega: false };
 const CAMS = ['Verfolger', 'Weit', 'Fischauge', 'Übersicht'];
 const stats = { session: 0, rolls: 0, grindDist: 0, spin: 0, comboLen: 0, manual: 0, vertAir: 0, handrail: false };
 
@@ -825,6 +827,8 @@ scene.onBeforeRenderObservable.add(() => {
   if (running) {
     acc += dt;
     const inp = readInput();
+    sk.cheat = cheat;
+    sk.up = cheat.mega ? { ...save.up, pop: 14, speed: 8, spin: 8, balance: 8 } : save.up;
     while (acc >= DT) {
       flipQT += DT;
       const flip = flipQ && flipQT >= 0 ? flipQ : null;
@@ -931,3 +935,37 @@ renderMenu();
 $('session').disabled = $('free').disabled = true;
 scene.executeWhenReady(() => { $('session').disabled = $('free').disabled = false; });
 window.__skate = { get sk() { return sk; }, set sk(v) { sk = v; } }; // zum Testen
+
+// =====================================================================
+// 👑 Admin-Werkzeuge (nur dranoelgaming mit Admin-Code)
+// =====================================================================
+function teleport(x, z, heading) {
+  Object.assign(sk, { x, z, y: heightAt(x, z), vx: 0, vy: 0, vz: 0, heading, mode: 'ground', flip: null, grab: null, grind: null, manual: null, vert: null });
+  sk.safe = { x, z, heading }; camYaw = heading; combo = null; renderCombo();
+}
+setupAdmin({
+  menuCard: document.querySelector('#menu .card'),
+  notify: (m) => toast(m, 'gold'),
+  tools: [
+    { section: 'Geld & Sachen' },
+    { label: '💶 +1.000 €', run: () => { save.money += 1000; persist(); renderMenu(); return '+1.000 €'; } },
+    { label: '💰 +10.000 €', run: () => { save.money += 10000; persist(); renderMenu(); return '+10.000 €'; } },
+    { label: '🛹 Alle Boards', run: () => { save.decks = DECKS.map((d) => d.id); persist(); renderMenu(); return 'Alle Boards freigeschaltet'; } },
+    { label: '💪 Können max', run: () => { for (const [k, u] of Object.entries(UPGRADES)) save.up[k] = u.max; persist(); renderMenu(); return 'Alles auf Maximum'; } },
+    { label: '🎯 Alle Ziele', run: () => { for (const g of GOALS) save.goals[g.id] = true; persist(); renderMenu(); return 'Alle Ziele erledigt (ohne Belohnung)'; } },
+    { section: 'Kräfte' },
+    { label: 'Mondschwerkraft', toggle: true, get: () => cheat.grav < 1, set: (v) => (cheat.grav = v ? 0.4 : 1) },
+    { label: 'Kein Sturz', toggle: true, get: () => cheat.noBail, set: (v) => (cheat.noBail = v) },
+    { label: 'Mega-Sprung & Tempo', toggle: true, get: () => cheat.mega, set: (v) => (cheat.mega = v) },
+    { section: 'Session' },
+    { label: '⏱ +60 Sekunden', run: () => { if (mode !== 'session') return 'Keine Session aktiv'; sessionT += 60; return '+60 s'; } },
+    { label: '🛞 Alle Rollen', run: () => { if (mode !== 'session') return 'Keine Session aktiv'; ROLLS.forEach((_, i) => { rollsGot.add(i); rollMeshes[i].setEnabled(false); }); stats.rolls = 5; checkGoals(); return 'Alle 5 Rollen'; } },
+    { section: 'Teleport' },
+    { label: '⬆️ Nord-Quarterpipe', close: true, run: () => teleport(-5, 22, 0) },
+    { label: '🌊 Halfpipe', close: true, run: () => teleport(13, -29, 0) },
+    { label: '🪜 Oben an der Treppe', close: true, run: () => teleport(-30, -16, Math.PI / 2) },
+    { label: '📦 Funbox', close: true, run: () => teleport(-14, 0, Math.PI / 2) },
+    { section: 'Spielstand' },
+    { label: '🗑️ Zurücksetzen', run: () => { if (!confirm('Wirklich den ganzen Spielstand löschen?')) return ''; save = { ...DEFAULT, up: { ...DEFAULT.up }, decks: ['holz'], goals: {} }; persist(); deckMat.albedoTexture = deckTexture('holz'); renderMenu(); return 'Spielstand zurückgesetzt'; } },
+  ],
+});

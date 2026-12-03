@@ -207,16 +207,17 @@ function land(s, ev) {
   const n = [-gx, 1, -gz], nl = Math.hypot(...n);
   n[0] /= nl; n[1] /= nl; n[2] /= nl;
   const vn = s.vx * n[0] + s.vy * n[1] + s.vz * n[2];
+  const safe = s.cheat && s.cheat.noBail;
   // Trick nicht fertig?
-  if (s.flip && s.flip.t < s.flip.dur * 0.82) { s.y = heightAt(s.x, s.z); bail(s, ev, 'Trick nicht fertig'); return; }
-  if (s.grab) { s.y = heightAt(s.x, s.z); bail(s, ev, 'Grab nicht losgelassen'); return; }
-  if (-vn > 11) { s.y = heightAt(s.x, s.z); bail(s, ev, 'Zu hart gelandet'); return; }
+  if (!safe && s.flip && s.flip.t < s.flip.dur * 0.82) { s.y = heightAt(s.x, s.z); bail(s, ev, 'Trick nicht fertig'); return; }
+  if (!safe && s.grab) { s.y = heightAt(s.x, s.z); bail(s, ev, 'Grab nicht losgelassen'); return; }
+  if (!safe && -vn > 11) { s.y = heightAt(s.x, s.z); bail(s, ev, 'Zu hart gelandet'); return; }
   let tx = s.vx - vn * n[0], tz = s.vz - vn * n[2];
   const sp = Math.hypot(tx, tz);
   const [fx, fz] = fwd(s.heading);
   if (sp > 1.2) {
     const c = (tx * fx + tz * fz) / sp;
-    if (Math.abs(c) < 0.62) { s.y = heightAt(s.x, s.z); bail(s, ev, 'Schief gelandet'); return; }
+    if (!safe && Math.abs(c) < 0.62) { s.y = heightAt(s.x, s.z); bail(s, ev, 'Schief gelandet'); return; }
   }
   s.mode = 'ground'; s.y = heightAt(s.x, s.z); s.vx = tx; s.vz = tz; s.vy = 0; s.land = 0.25;
   const spinDeg = Math.round(Math.abs(s.spin) / Math.PI) * 180;
@@ -281,6 +282,8 @@ function tryGrind(s, ev, input) {
 export function stepSkater(s, input, dt) {
   const ev = [];
   const up = s.up || {};
+  const cheat = s.cheat || {};
+  const g = G * (cheat.grav || 1);
   s.prevY = s.y;
   s.pushCool = Math.max(0, s.pushCool - dt);
   s.land = Math.max(0, s.land - dt);
@@ -302,18 +305,19 @@ export function stepSkater(s, input, dt) {
   }
 
   if (s.mode === 'grind') {
-    const g = s.grind, r = RAILS[g.rail];
-    g.s += -G * r.dir[1] * dt;
-    g.s -= Math.sign(g.s) * (r.kind === 'rail' ? 0.6 : 1.1) * dt;
-    g.t += g.s * dt; g.time += dt; g.dist += Math.abs(g.s) * dt;
+    const gr = s.grind, r = RAILS[gr.rail];
+    gr.s += -g * r.dir[1] * dt;
+    gr.s -= Math.sign(gr.s) * (r.kind === 'rail' ? 0.6 : 1.1) * dt;
+    gr.t += gr.s * dt; gr.time += dt; gr.dist += Math.abs(gr.s) * dt;
     // Gleichgewicht: kippt von allein, mit Lenken ausgleichen
-    g.bal += (g.bal * balanceDrift(up) + (Math.random() - 0.5) * 1.6 + (input.steer || 0) * 2.8) * dt;
-    s.x = r.a[0] + r.dir[0] * g.t; s.y = r.a[1] + r.dir[1] * g.t; s.z = r.a[2] + r.dir[2] * g.t;
-    s.vx = r.dir[0] * g.s; s.vy = r.dir[1] * g.s; s.vz = r.dir[2] * g.s;
-    if (Math.abs(g.bal) > 1) { ev.push({ type: 'grindEnd', name: g.name, time: g.time, dist: g.dist, rail: g.rail }); s.grind = null; bail(s, ev, 'Gleichgewicht verloren'); return ev; }
-    const end = g.t < 0 || g.t > r.len;
-    if (input.ollie || end || Math.abs(g.s) < 0.25) {
-      ev.push({ type: 'grindEnd', name: g.name, time: g.time, dist: g.dist, rail: g.rail });
+    gr.bal += (gr.bal * balanceDrift(up) + (Math.random() - 0.5) * 1.6 + (input.steer || 0) * 2.8) * dt;
+    s.x = r.a[0] + r.dir[0] * gr.t; s.y = r.a[1] + r.dir[1] * gr.t; s.z = r.a[2] + r.dir[2] * gr.t;
+    s.vx = r.dir[0] * gr.s; s.vy = r.dir[1] * gr.s; s.vz = r.dir[2] * gr.s;
+    if (cheat.noBail) gr.bal = Math.max(-0.9, Math.min(0.9, gr.bal));
+    if (Math.abs(gr.bal) > 1) { ev.push({ type: 'grindEnd', name: gr.name, time: gr.time, dist: gr.dist, rail: gr.rail }); s.grind = null; bail(s, ev, 'Gleichgewicht verloren'); return ev; }
+    const end = gr.t < 0 || gr.t > r.len;
+    if (input.ollie || end || Math.abs(gr.s) < 0.25) {
+      ev.push({ type: 'grindEnd', name: gr.name, time: gr.time, dist: gr.dist, rail: gr.rail });
       s.grind = null;
       goAir(s, ev, s.vy + (input.ollie ? popSpeed(up) * 0.85 : 0.4), input.ollie ? 'ollie' : null);
       // vom Coping ein Stück nach innen springen, damit man auf der Rampe landet
@@ -327,7 +331,7 @@ export function stepSkater(s, input, dt) {
   }
 
   if (s.mode === 'air') {
-    s.vy -= G * dt;
+    s.vy -= g * dt;
     const ox = s.x, oz = s.z;
     s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
     s.airT += dt; s.maxY = Math.max(s.maxY, s.y);
@@ -385,7 +389,7 @@ export function stepSkater(s, input, dt) {
     const d2 = (hp - 2 * h0 + hm) / (e * e);
     if (Math.abs(hp - h0) < 0.5 && Math.abs(h0 - hm) < 0.5) curv = d2 * vh * vh;
   }
-  const k = (G + curv) / (1 + gx * gx + gz * gz);
+  const k = (g + curv) / (1 + gx * gx + gz * gz);
   ax -= k * gx; az -= k * gz;
   s.vx += ax * dt; s.vz += az * dt;
   // Seitlich rutscht das Brett kaum
@@ -398,7 +402,7 @@ export function stepSkater(s, input, dt) {
   {
     const v = Math.hypot(s.vx, s.vz);
     if (v > 1e-4) {
-      const dec = (0.012 * G + 0.006 * v * v + (input.brake ? 3.2 : 0)) * dt / Math.sqrt(1 + (s.vx * gx + s.vz * gz) ** 2 / (v * v));
+      const dec = (0.012 * g + 0.006 * v * v + (input.brake ? 3.2 : 0)) * dt / Math.sqrt(1 + (s.vx * gx + s.vz * gz) ** 2 / (v * v));
       const nv = Math.max(0, v - dec);
       s.vx *= nv / v; s.vz *= nv / v;
     }
@@ -408,6 +412,7 @@ export function stepSkater(s, input, dt) {
     if (!s.manual) { s.manual = { bal: (Math.random() - 0.5) * 0.2, time: 0 }; ev.push({ type: 'manualStart' }); }
     const m = s.manual;
     m.time += dt;
+    if (cheat.noBail) m.bal = Math.max(-0.9, Math.min(0.9, m.bal));
     m.bal += (m.bal * balanceDrift(up) + (Math.random() - 0.5) * 1.4 + ((input.up ? 1 : 0) - (input.down ? 1 : 0)) * 2.6) * dt;
     if (Math.abs(m.bal) > 1) { ev.push({ type: 'manualEnd', time: m.time }); bail(s, ev, 'Manual verloren'); return ev; }
   } else if (s.manual) { ev.push({ type: 'manualEnd', time: s.manual.time }); s.manual = null; }
@@ -422,21 +427,21 @@ export function stepSkater(s, input, dt) {
   }
   if (railBlocks(s, nx, nz)) {
     const v = Math.hypot(s.vx, s.vz);
-    if (v > 2.2) { bail(s, ev, 'An der Stange hängen geblieben'); return ev; }
+    if (v > 2.2 && !cheat.noBail) { bail(s, ev, 'An der Stange hängen geblieben'); return ev; }
     s.vx *= -0.3; s.vz *= -0.3; return ev;
   }
   const h1 = heightAt(nx, nz), expect = s.y + vy0 * dt;
   if (h1 - expect > 0.12) {
     // Wand / Kante: abprallen
     const v = Math.hypot(s.vx, s.vz);
-    if (v > 3.5) { bail(s, ev, 'Gegen die Kante gefahren'); return ev; }
+    if (v > 3.5 && !cheat.noBail) { bail(s, ev, 'Gegen die Kante gefahren'); return ev; }
     s.vx *= -0.3; s.vz *= -0.3;
     return ev;
   }
   // Abheben: Boden fällt weg, oder die Fläche krümmt sich stärker weg, als die Schwerkraft nachziehen kann
   const [gx1, gz1] = gradAt(nx, nz);
   const vy1 = s.vx * gx1 + s.vz * gz1;
-  if (expect - h1 > 0.035 || ((vy0 - vy1) / dt > G * 1.05 && vy0 > 0.4)) {
+  if (expect - h1 > 0.035 || ((vy0 - vy1) / dt > g * 1.05 && vy0 > 0.4)) {
     // Boden fällt weg (Kicker-Ende, Kante, Coping): abheben
     if (steep > 2.4 && vy0 > 0) {
       // Vert: senkrecht hoch, landet wieder auf derselben Rampe
