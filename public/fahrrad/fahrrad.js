@@ -540,7 +540,9 @@ const lampSpots = []; // Lichtflecken unter den Laternen (nachts)
 let sigT = 0;
 const SIG_CYCLE = 24;
 /** Ampel-Zustand für eine Fahrtrichtung ('x' = Ost-West, 'z' = Nord-Süd): 'g', 'y' oder 'r'. */
+let sigOverride = null; // Admin: 'g' = alle grün, 'r' = alle rot
 function sigState(axis) {
+  if (sigOverride) return sigOverride;
   const t = ((sigT % SIG_CYCLE) + SIG_CYCLE) % SIG_CYCLE;
   if (axis === 'z') return t < 9 ? 'g' : t < 11 ? 'y' : 'r';
   return t >= 12 && t < 21 ? 'g' : t >= 21 && t < 23 ? 'y' : 'r';
@@ -978,7 +980,7 @@ function updateCars(dt) {
   for (const c of cars) {
     if (c.fly) { updateFlyingCar(c, dt); continue; }
     // Wie schnell darf ich? Hindernis vorne (Auto oder Fahrrad)
-    let target = c.phase === 'corner' && c.turn ? 4.5 : c.cruise;
+    let target = cheat.carsStop ? 0 : c.phase === 'corner' && c.turn ? 4.5 : c.cruise;
     let gap = Infinity, bikeBlock = false;
     const check = (x, z, isBike) => {
       const rx = x - c.x, rz = z - c.z;
@@ -1880,7 +1882,9 @@ function pedPath(p) {
   s -= h; if (s < w) return [p.x1 - s, p.z1, -1, 0, 0, -1];
   s -= w; return [p.x0, p.z1 - s, 0, -1, 1, 0];
 }
+let pedsOn = true;
 function updatePeds(dt) {
+  if (!pedsOn) return;
   const v = player.rider.speed;
   for (const p of peds) {
     if (p.down > 0) {
@@ -2080,6 +2084,15 @@ const admin = setupAdmin({
     { label: '🏁 Zeitfahr-Start', close: true, run: () => { const p = world.loopPts[(world.raceStart.i + world.loopPts.length - 6) % world.loopPts.length]; teleport(p[0], p[2], Math.atan2(world.raceStart.x - p[0], world.raceStart.z - p[2])); } },
     { label: '📦 Zum Auftrag', close: true, run: () => { if (!job) return 'Kein Auftrag aktiv'; const t = mode === 'pickup' ? job.from : job.to; teleport(t.x + 1, t.z + 1); } },
     { label: '⛰️ Höchster Punkt', close: true, run: () => { let b = world.loopPts[0]; for (const p of world.loopPts) if (p[1] > b[1]) b = p; teleport(b[0], b[2]); } },
+    { section: 'Stadt & Verkehr' },
+    { label: '🟢 Alle Ampeln grün', toggle: true, get: () => sigOverride === 'g', set: (v) => { sigOverride = v ? 'g' : null; updateSignals(); } },
+    { label: '🔴 Alle Ampeln rot', toggle: true, get: () => sigOverride === 'r', set: (v) => { sigOverride = v ? 'r' : null; updateSignals(); } },
+    { label: '🛑 Alle Autos anhalten', toggle: true, get: () => !!cheat.carsStop, set: (v) => (cheat.carsStop = v) },
+    { label: '🚗 Stau (40 Autos)', run: () => { trafficCount = 40; spawnCars(40); nightHook?.(isNight()); return '40 Autos unterwegs'; } },
+    { label: '🚶 Fußgänger', toggle: true, get: () => pedsOn, set: (v) => { pedsOn = v; for (const p of peds) p.root.setEnabled(v); } },
+    { label: '🌧️ Wetter wechseln', run: () => { const o = ['clear', 'cloudy', 'rain']; weather = o[(o.indexOf(weather) + 1) % 3]; setSetting('weather', weather); $('weather').value = weather; applyWeather(); return { clear: '☀️ Sonnig', cloudy: '☁️ Bewölkt', rain: '🌧️ Regen' }[weather]; } },
+    { label: '🎬 Film-Look an/aus', run: () => { look = look === 'real' ? 'bunt' : 'real'; setSetting('look', look); $('look').value = look; applyLook(); return look === 'real' ? 'Film-Look an' : 'Bunter Look'; } },
+    { label: '🤸 Stunt-Sturz', close: true, run: () => { if (paused) { started = true; setPaused(false); } const g = cheat.god; cheat.god = false; player.rider = { ...player.rider, speed: 14 }; crash('Stunt! 🤸'); cheat.god = g; } },
     { section: 'Welt' },
     { label: '☀️ Tageszeit wechseln', run: () => { const o = ['morning', 'noon', 'evening', 'night']; daytime = o[(o.indexOf(daytime) + 1) % 4]; setSetting('daytime', daytime); $('daytime').value = daytime; applyLook(); applyDaytime(); return { morning: 'Morgen', noon: 'Mittag', evening: 'Abendsonne', night: 'Nacht' }[daytime]; } },
     { label: '✅ Auftrag erledigen', close: true, run: () => { if (!job) return 'Kein Auftrag aktiv'; mode = 'deliver'; jobTimer = 0; teleport(job.to.x, job.to.z); } },
