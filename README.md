@@ -82,6 +82,9 @@ Unter **`/fahrrad/`** (lokal http://localhost:3000/fahrrad/) läuft ein Fahrrad-
 - **Ausdauer:** Normales Treten geht immer, Sprinten (Shift) kostet Kraft. Trinkflaschen an der Straße füllen sie wieder auf
 - **Verkehr:** Autos fahren durch die Stadt, biegen ab, bremsen für dich und hupen, wenn du im Weg stehst. Ein Zusammenstoß heißt Sturz
 - **Realismus:** Beim Sturz fliegt der Fahrer vom Rad, überschlägt sich und bleibt liegen. Fußgänger laufen auf den Gehwegen, weichen aus und fallen um, wenn man sie anfährt. Wetter (sonnig, bewölkt, Regen mit nassen, spiegelnden Straßen und Regengeräusch) und ein Film-Look (entsättigte Farben, warme Lichter, Körnung, Glühen), beides in den Einstellungen
+- **Verkehr wie echt:** Ampeln an allen Kreuzungen (Autos halten bei Rot, Hinweis wenn du über Rot fährst), Autos mit Stoßstangen, Spiegeln, Kennzeichen, Scheinwerfern, Bremslichtern und Blinkern
+- **Nacht:** Tageszeit „Nacht“ mit erleuchteten Fenstern, Lichtkegeln unter Laternen und vor Autos und Fahrradlicht
+- **Mehr Pixel:** Grafikstufe „Ultra“ (rendert über Bildschirm-Auflösung, 4096er-Schatten, 8× Kantenglättung), auf Hoch und Ultra 2k-Fototexturen; Straße und Gehweg haben echte Fototexturen (Poly Haven, CC0)
 - **Lieferaufträge (J):** Beim Laden abholen, in der Zeit ausliefern, Zeitbonus. Zerbrechliche Ware geht bei Stürzen kaputt
 - **Zeitfahren:** Am blauen Strahl startet ein Rennen durch 12 Tore auf der Landstraße, mit Rekord
 - **Fahrradladen:** Hollandrad, Trekkingrad, Mountainbike, Rennrad und E-Bike. Dazu Training, Ausdauer-Training, Lenkerkorb und Rahmenfarbe

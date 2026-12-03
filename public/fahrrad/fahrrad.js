@@ -26,7 +26,8 @@ save.up = { ...DEFAULT.up, ...save.up };
 const persist = () => { try { localStorage.setItem('fs_save', JSON.stringify(save)); } catch {} };
 const setting = (k, d) => { try { return localStorage.getItem('fs_' + k) || d; } catch { return d; } };
 const setSetting = (k, v) => { try { localStorage.setItem('fs_' + k, v); } catch {} };
-const QUAL = setting('quality', isTouch ? 'low' : 'medium');
+const QUAL = setting('quality', isTouch ? 'medium' : 'high');
+const HI = QUAL === 'high' || QUAL === 'ultra', ULTRA = QUAL === 'ultra';
 let daytime = setting('daytime', 'noon');
 let weather = setting('weather', 'clear'); // clear | cloudy | rain
 let look = setting('look', 'real');        // real (Film-Look) | bunt
@@ -38,7 +39,8 @@ let trafficCount = Number(setting('traffic', '16'));
 // =====================================================================
 const canvas = $('c');
 const engine = new B.Engine(canvas, true, { stencil: false, antialias: true, powerPreference: 'high-performance' }, true);
-engine.setHardwareScalingLevel(QUAL === 'low' ? Math.max(1, 1.4 / devicePixelRatio) : 1 / Math.min(devicePixelRatio, QUAL === 'high' ? 2 : 1.3));
+// Mehr Pixel: höhere Stufen rendern in voller Bildschirm-Auflösung (Ultra sogar darüber, für glattere Kanten)
+engine.setHardwareScalingLevel(QUAL === 'low' ? Math.max(1, 1.4 / devicePixelRatio) : 1 / (ULTRA ? Math.min(devicePixelRatio * 1.5, 3) : Math.min(devicePixelRatio, HI ? 2 : 1.5)));
 addEventListener('resize', () => engine.resize());
 const scene = new B.Scene(engine);
 scene.skipPointerMovePicking = true;
@@ -71,13 +73,15 @@ const DAY = {
   morning: { dir: [0.75, -0.38, 0.55], sun: [1, 0.86, 0.72], int: 2.5, hemi: 0.75, sky: [0.66, 0.78, 0.92], fog: [0.75, 0.8, 0.86] },
   noon: { dir: [-0.35, -0.85, 0.4], sun: [1, 0.97, 0.9], int: 3.0, hemi: 0.85, sky: [0.55, 0.72, 0.95], fog: [0.72, 0.8, 0.9] },
   evening: { dir: [-0.8, -0.34, 0.52], sun: [1, 0.74, 0.5], int: 2.8, hemi: 0.6, sky: [0.85, 0.7, 0.55], fog: [0.86, 0.74, 0.62] },
-  night: { dir: [0.3, -0.7, 0.4], sun: [0.55, 0.65, 1], int: 0.35, hemi: 0.16, sky: [0.25, 0.3, 0.55], fog: [0.04, 0.05, 0.1] }, // nur Admin
+  night: { dir: [0.3, -0.7, 0.4], sun: [0.55, 0.65, 1], int: 0.45, hemi: 0.38, sky: [0.25, 0.3, 0.55], fog: [0.04, 0.05, 0.1] }, // nur Admin
 };
-let nightOn = false;
+let nightOn = false; // Admin-Schalter
+const isNight = () => nightOn || daytime === 'night';
+let nightHook = null; // wird später gesetzt: Lichter an Autos, Rad, Fenstern
 const lampMat = new B.StandardMaterial('lampGlow', scene);
 lampMat.diffuseColor = new C3(0.35, 0.36, 0.38); lampMat.specularColor = new C3(0.2, 0.2, 0.2);
 function applyDaytime() {
-  const d0 = nightOn ? DAY.night : DAY[daytime] || DAY.evening;
+  const d0 = isNight() ? DAY.night : DAY[daytime] || DAY.evening;
   // Wolken/Regen: Sonne schwach, Himmel und Nebel grau
   const wet = weather === 'rain' ? 1 : weather === 'cloudy' ? 0.6 : 0;
   const grey = (c, k) => c.map((x) => lerp(x, (c[0] + c[1] + c[2]) / 3 * 0.82, k));
@@ -87,9 +91,10 @@ function applyDaytime() {
   hemi.intensity = d.hemi; hemi.diffuse = new C3(...d.sky);
   scene.fogDensity = 0.0016 + wet * 0.0038;
   sky.turbidity = 6 + wet * 14; sky.rayleigh = 2.2 - wet * 1.7; sky.mieCoefficient = 0.006 + wet * 0.03;
-  sky.sunPosition = nightOn ? new V3(0, -60, 500) : sun.direction.scale(-500);
-  sky.luminance = nightOn ? 0.05 : 0.9 - wet * 0.5;
-  lampMat.emissiveColor = nightOn ? new C3(1, 0.85, 0.45) : C3.Black();
+  sky.sunPosition = isNight() ? new V3(0, -60, 500) : sun.direction.scale(-500);
+  sky.luminance = isNight() ? 0.05 : 0.9 - wet * 0.5;
+  lampMat.emissiveColor = isNight() ? new C3(1, 0.85, 0.45) : C3.Black();
+  nightHook?.(isNight());
   sky.inclination = 0;
   scene.fogColor = new C3(...d.fog);
   scene.clearColor = new B.Color4(d.fog[0], d.fog[1], d.fog[2], 1);
@@ -100,24 +105,24 @@ applyDaytime();
 
 let shadowGen = null;
 if (QUAL !== 'low') {
-  shadowGen = new B.ShadowGenerator(QUAL === 'high' ? 2048 : 1024, sun);
+  shadowGen = new B.ShadowGenerator(ULTRA ? 4096 : HI ? 2048 : 1024, sun);
   shadowGen.usePercentageCloserFiltering = true;
-  shadowGen.filteringQuality = QUAL === 'high' ? B.ShadowGenerator.QUALITY_HIGH : B.ShadowGenerator.QUALITY_MEDIUM;
+  shadowGen.filteringQuality = HI ? B.ShadowGenerator.QUALITY_HIGH : B.ShadowGenerator.QUALITY_MEDIUM;
   shadowGen.bias = 0.002; shadowGen.normalBias = 0.02;
 }
 const caster = (m) => { if (shadowGen) shadowGen.addShadowCaster(m, false); return m; };
 
 const pipeline = new B.DefaultRenderingPipeline('pp', true, scene, [camera]);
-pipeline.samples = QUAL === 'high' ? 4 : 1;
-pipeline.fxaaEnabled = QUAL !== 'high';
+pipeline.samples = ULTRA ? 8 : HI ? 4 : 1;
+pipeline.fxaaEnabled = !HI;
 pipeline.imageProcessingEnabled = true;
 pipeline.imageProcessing.toneMappingEnabled = true;
 pipeline.imageProcessing.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;
 pipeline.imageProcessing.exposure = 1.05; pipeline.imageProcessing.contrast = 1.15;
 pipeline.imageProcessing.vignetteEnabled = true; pipeline.imageProcessing.vignetteWeight = 1.2;
-pipeline.bloomEnabled = QUAL === 'high'; pipeline.bloomThreshold = 0.85; pipeline.bloomWeight = 0.25;
+pipeline.bloomEnabled = HI; pipeline.bloomThreshold = 0.85; pipeline.bloomWeight = 0.25;
 pipeline.sharpenEnabled = QUAL !== 'low'; if (pipeline.sharpenEnabled) pipeline.sharpen.edgeAmount = 0.2;
-if (QUAL === 'high') {
+if (HI) {
   const ssao = new B.SSAO2RenderingPipeline('ssao', scene, { ssaoRatio: 0.5, blurRatio: 0.5 }, [camera]);
   ssao.radius = 1.2; ssao.totalStrength = 0.9; ssao.samples = 12; ssao.maxZ = 80; ssao.expensiveBlur = true;
 }
@@ -125,7 +130,8 @@ if (QUAL === 'high') {
 // =====================================================================
 // Texturen & Materialien
 // =====================================================================
-const ph = (n, f) => `/ext/ph/${n}/${n}_${f}_1k.jpg`;
+const TEXRES = HI ? '2k' : '1k'; // mehr Pixel in den Fototexturen
+const ph = (n, f) => `/ext/ph/${n}/${n}_${f}_${TEXRES}.jpg`;
 function tex(url, u = 1, v = u) {
   const t = new B.Texture(url, scene);
   t.uScale = u; t.vScale = v; t.anisotropicFilteringLevel = 8; t.wrapU = t.wrapV = B.Texture.WRAP_ADDRESSMODE;
@@ -159,7 +165,10 @@ const asphaltTex = canvasTex('asphalt', 256, 256, (c, w, h) => {
   c.globalAlpha = 1;
 });
 const asphaltMat = pbr('asphalt', '#ffffff', 0.92);
-asphaltMat.albedoTexture = asphaltTex;
+// Echte Foto-Texturen (Poly Haven, CC0) für Straße und Gehweg; auf „Niedrig“ die gemalten
+const asphaltPhoto = QUAL !== 'low' ? tex(ph('asphalt_02', 'diff')) : null;
+asphaltMat.albedoTexture = asphaltPhoto || asphaltTex;
+if (asphaltPhoto) { asphaltMat.bumpTexture = tex(ph('asphalt_02', 'nor_gl')); asphaltMat.bumpTexture.level = 0.7; asphaltMat.albedoColor = new C3(0.95, 0.95, 0.95); }
 
 // Landstraße mit Mittel- und Randlinien (u quer, v längs)
 const countryTex = canvasTex('countryRoad', 256, 512, (c, w, h) => {
@@ -189,7 +198,10 @@ const pavingTex = canvasTex('paving', 256, 256, (c, w, h) => {
   speckle(c, w, h, 2500, ['rgba(0,0,0,0.08)', 'rgba(255,255,255,0.08)'], 2);
 });
 const pavingMat = pbr('paving', '#ffffff', 0.85);
-pavingMat.albedoTexture = pavingTex;
+if (QUAL !== 'low') {
+  pavingMat.albedoTexture = tex(ph('concrete_pavers', 'diff'), 2, 2);
+  pavingMat.bumpTexture = tex(ph('concrete_pavers', 'nor_gl'), 2, 2); pavingMat.bumpTexture.level = 0.8;
+} else pavingMat.albedoTexture = pavingTex;
 
 const grassMat = new B.PBRMaterial('grass', scene);
 grassMat.albedoTexture = tex(ph('leafy_grass', 'diff'), 1, 1);
@@ -210,11 +222,27 @@ const facadeTex = canvasTex('facade', 128, 128, (c, w, h) => {
 const facadeEmTex = canvasTex('facadeEm', 128, 128, (c, w, h) => {
   c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
 });
+// Nachts: zufällig erleuchtete Fenster (eigenes Muster je Hausfarbe, 8×8 Fenster pro Kachel)
+function nightWinTex(name) {
+  return canvasTex('nightWin' + name, 256, 256, (c, w, h) => {
+    c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
+    const s = w / 8, cols = ['#ffd27a', '#ffc35a', '#ffe2a8', '#9fc4ff', '#ffb86b'];
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+      if (R0() > 0.32) continue;
+      c.fillStyle = cols[Math.floor(R0() * cols.length)];
+      c.globalAlpha = 0.55 + R0() * 0.45;
+      c.fillRect(i * s + s * 0.25, j * s + s * 0.22, s * 0.5, s * 0.55);
+    }
+    c.globalAlpha = 1;
+  });
+}
 const buildingMats = new Map();
 function buildingMat(color) {
   if (!buildingMats.has(color)) {
     const m = pbr('bld' + color, color, 0.85);
     m.albedoTexture = facadeTex; m.environmentIntensity = 0.55;
+    const em = nightWinTex(color); em.uScale = em.vScale = 1 / 8;
+    m.emissiveTexture = em; m.emissiveColor = C3.Black();
     buildingMats.set(color, m);
   }
   return buildingMats.get(color);
@@ -246,7 +274,7 @@ const H = world.heightAt;
 const cityWide = CITY_HALF + WORLD.road / 2;
 
 // Gelände
-const SUB = QUAL === 'low' ? 200 : 300;
+const SUB = QUAL === 'low' ? 200 : ULTRA ? 420 : 300;
 const ground = B.MeshBuilder.CreateGround('ground', { width: WORLD.size, height: WORLD.size, subdivisions: SUB, updatable: true }, scene);
 {
   const pos = ground.getVerticesData(B.VertexBuffer.PositionKind);
@@ -298,7 +326,7 @@ water.position.y = WATER;
 const cityGround = B.MeshBuilder.CreateGround('city', { width: cityWide * 2 + 1, height: cityWide * 2 + 1 }, scene);
 cityGround.position.y = 0.0;
 cityGround.material = asphaltMat; cityGround.receiveShadows = true;
-asphaltTex.uScale = asphaltTex.vScale = (cityWide * 2) / 8;
+for (const t of [asphaltMat.albedoTexture, asphaltMat.bumpTexture]) if (t) t.uScale = t.vScale = (cityWide * 2) / (asphaltPhoto ? 6 : 8);
 const CURB = 0.15;
 {
   const slabs = [], marks = [], zebras = [];
@@ -484,6 +512,7 @@ for (const f of world.farms) {
 }
 
 // Laternen in der Stadt
+const lampSpots = []; // Lichtflecken unter den Laternen (nachts)
 {
   const pole = B.MeshBuilder.CreateCylinder('pole', { height: 5.5, diameterTop: 0.1, diameterBottom: 0.16, tessellation: 8 }, scene);
   pole.material = metalGrey; pole.setPivotPoint(new V3(0, -2.75, 0));
@@ -499,12 +528,73 @@ for (const f of world.farms) {
       const yaw = vert ? (side > 0 ? -Math.PI / 2 : Math.PI / 2) : (side > 0 ? Math.PI : 0);
       Q4.RotationYawPitchRollToRef(yaw, 0, 0, q);
       M4.ComposeToRef(V3.One(), q, new V3(x - (vert ? side * 0.4 : 0), CURB + 5.45, z - (vert ? 0 : side * 0.4)), m); hm.push(...m.toArray());
+      lampSpots.push([x - (vert ? side * 2.2 : 0), z - (vert ? 0 : side * 2.2)]);
       circles.push({ x, z, r: 0.15 });
     }
   }
   pole.thinInstanceSetBuffer('matrix', new Float32Array(pm), 16, true); caster(pole); pole.alwaysSelectAsActiveMesh = true;
   head.thinInstanceSetBuffer('matrix', new Float32Array(hm), 16, true); head.alwaysSelectAsActiveMesh = true;
 }
+
+// Ampeln an den Kreuzungen: Nord-Süd und Ost-West wechseln sich ab
+let sigT = 0;
+const SIG_CYCLE = 24;
+/** Ampel-Zustand für eine Fahrtrichtung ('x' = Ost-West, 'z' = Nord-Süd): 'g', 'y' oder 'r'. */
+function sigState(axis) {
+  const t = ((sigT % SIG_CYCLE) + SIG_CYCLE) % SIG_CYCLE;
+  if (axis === 'z') return t < 9 ? 'g' : t < 11 ? 'y' : 'r';
+  return t >= 12 && t < 21 ? 'g' : t >= 21 && t < 23 ? 'y' : 'r';
+}
+const signals = { heads: [], lamps: null, key: '' };
+{
+  const pole = B.MeshBuilder.CreateCylinder('sigPole', { height: 3.4, diameter: 0.12, tessellation: 8 }, scene);
+  pole.material = metalGrey;
+  const box = B.MeshBuilder.CreateBox('sigBox', { width: 0.36, height: 1.0, depth: 0.28 }, scene);
+  box.material = black;
+  // je Lampenfarbe ein Netz für „an“ und eins für „aus“; beim Umschalten werden die Positionen neu verteilt
+  const lampMesh = (name, col) => {
+    const l = B.MeshBuilder.CreateSphere(name, { diameter: 0.26, segments: 6 }, scene);
+    const mm = new B.StandardMaterial(name + 'M', scene); mm.disableLighting = true; mm.diffuseColor = C3.Black(); mm.specularColor = C3.Black(); mm.emissiveColor = C3.FromHexString(col);
+    l.material = mm; l.alwaysSelectAsActiveMesh = true; l.thinInstanceSetBuffer('matrix', new Float32Array(16), 16, false);
+    return l;
+  };
+  signals.on = { r: lampMesh('sigR', '#ff2a14'), y: lampMesh('sigY', '#ffb21a'), g: lampMesh('sigG', '#2bff8a') };
+  signals.off = { r: lampMesh('sigRo', '#2a0806'), y: lampMesh('sigYo', '#2a2006'), g: lampMesh('sigGo', '#062a14') };
+  const pm = [], bm = [], m = new M4(), q = new Q4(), half = WORLD.road / 2 + 0.6;
+  for (let i = 0; i < WORLD.grid; i++) for (let j = 0; j < WORLD.grid; j++) {
+    const nx = streetPos(i), nz = streetPos(j);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const pi = i - dx, pj = j - dz; // Herkunfts-Kreuzung muss existieren
+      if (pi < 0 || pj < 0 || pi >= WORLD.grid || pj >= WORLD.grid) continue;
+      const rx = dz, rz = -dx;
+      const x = nx - dx * half + rx * half, z = nz - dz * half + rz * half;
+      M4.ComposeToRef(V3.One(), Q4.Identity(), new V3(x, CURB + 1.7, z), m); pm.push(...m.toArray());
+      Q4.RotationYawPitchRollToRef(Math.atan2(dx, dz), 0, 0, q);
+      M4.ComposeToRef(V3.One(), q, new V3(x, CURB + 3.0, z), m); bm.push(...m.toArray());
+      const lp = [0, 1, 2].map((k) => M4.Translation(x - dx * 0.2, CURB + 3.32 - k * 0.32, z - dz * 0.2).toArray());
+      signals.heads.push({ axis: dx ? 'x' : 'z', lp });
+      circles.push({ x, z, r: 0.12 });
+    }
+  }
+  pole.thinInstanceSetBuffer('matrix', new Float32Array(pm), 16, true); caster(pole); pole.alwaysSelectAsActiveMesh = true;
+  box.thinInstanceSetBuffer('matrix', new Float32Array(bm), 16, true); caster(box); box.alwaysSelectAsActiveMesh = true;
+}
+function updateSignals() {
+  const key = sigState('x') + sigState('z');
+  if (key === signals.key) return;
+  signals.key = key;
+  const lists = { on: { r: [], y: [], g: [] }, off: { r: [], y: [], g: [] } };
+  for (const h of signals.heads) {
+    const st = sigState(h.axis);
+    ['r', 'y', 'g'].forEach((l, k) => lists[st === l ? 'on' : 'off'][l].push(...h.lp[k]));
+  }
+  for (const w of ['on', 'off']) for (const l of ['r', 'y', 'g']) {
+    const mesh = signals[w][l], arr = lists[w][l];
+    mesh.thinInstanceSetBuffer('matrix', arr.length ? new Float32Array(arr) : null, 16, false);
+    mesh.setEnabled(arr.length > 0);
+  }
+}
+updateSignals();
 
 // Raster für runde Hindernisse
 const CELL = 8, circleGrid = new Map();
@@ -749,25 +839,51 @@ const CAR_COLORS = ['#c0392b', '#2471a3', '#f4f6f7', '#1c2833', '#7d8c8d', '#d4a
 const wheelTpl = B.MeshBuilder.CreateCylinder('carWheel', { height: 0.24, diameter: 0.66, tessellation: 14 }, scene);
 wheelTpl.rotation.z = Math.PI / 2; wheelTpl.material = rubber; wheelTpl.bakeCurrentTransformIntoVertices(); wheelTpl.setEnabled(false);
 const lightMat = pbr('headlight', '#fff8e0', 0.2); lightMat.emissiveColor = new C3(0.9, 0.85, 0.7);
-const tailMat = pbr('taillight', '#ff2a1a', 0.3); tailMat.emissiveColor = new C3(0.6, 0.05, 0.02);
+const tailMat = pbr('taillight', '#ff2a1a', 0.3); tailMat.emissiveColor = new C3(0.45, 0.04, 0.02);
+const brakeMat = pbr('brakelight', '#ff2a1a', 0.3); brakeMat.emissiveColor = new C3(2.2, 0.1, 0.05);
+const blinkMat = pbr('blinker', '#ffa21a', 0.3); blinkMat.emissiveColor = new C3(2.2, 1.0, 0.05);
+const trimMat = pbr('carTrim', '#1d1f22', 0.55);
+const plateMat = pbr('plate', '#f2f2ec', 0.5);
+const beamTex = new B.DynamicTexture('beamTex', { width: 64, height: 128 }, scene, false);
+{
+  const c = beamTex.getContext(), g = c.createRadialGradient(32, 128, 4, 32, 128, 128);
+  g.addColorStop(0, 'rgba(255,240,200,0.75)'); g.addColorStop(0.6, 'rgba(255,230,180,0.25)'); g.addColorStop(1, 'rgba(255,230,180,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 64, 128); beamTex.update(); beamTex.hasAlpha = true;
+}
+const beamMat = new B.StandardMaterial('beamM', scene);
+beamMat.diffuseTexture = beamTex; beamMat.emissiveTexture = beamTex; beamMat.disableLighting = true; beamMat.useAlphaFromDiffuseTexture = true;
+beamMat.alphaMode = B.Engine.ALPHA_ADD; beamMat.zOffset = -3; beamMat.backFaceCulling = false;
 const cars = [];
 function makeCarMesh(color, kind) {
   const root = new B.TransformNode('car', scene);
-  const van = kind === 1;
-  const body = B.MeshBuilder.CreateBox('carBody', { width: 1.8, height: van ? 1.5 : 0.75, depth: van ? 4.6 : 4.2 }, scene);
-  body.position.y = van ? 1.05 : 0.68;
-  const cabin = B.MeshBuilder.CreateBox('carCabin', { width: 1.62, height: 0.62, depth: van ? 1.2 : 2.1 }, scene);
-  cabin.position.set(0, van ? 1.62 : 1.36, van ? 1.4 : -0.25);
-  if (van) cabin.position.y = 1.5;
-  const m = pbr('car' + color, color, 0.3, 0.6); m.clearCoat.isEnabled = true; m.clearCoat.intensity = 0.9;
-  const bodyM = B.Mesh.MergeMeshes([body], true); bodyM.material = m; bodyM.parent = root;
+  const van = kind === 1, L = van ? 2.35 : 2.15;
+  const box = (w, h, d, x, y, z) => { const b = B.MeshBuilder.CreateBox('cp', { width: w, height: h, depth: d }, scene); b.position.set(x, y, z); return b; };
+  // Karosserie in Wagenfarbe
+  const bodyParts = van
+    ? [box(1.86, 1.5, 4.7, 0, 1.05, 0), box(0.14, 0.1, 0.22, 0.98, 1.3, 1.55), box(0.14, 0.1, 0.22, -0.98, 1.3, 1.55)]
+    : [box(1.8, 0.62, 4.3, 0, 0.64, 0), box(1.62, 0.07, 1.7, 0, 1.5, -0.3), box(0.14, 0.1, 0.22, 0.95, 1.02, 0.55), box(0.14, 0.1, 0.22, -0.95, 1.02, 0.55),
+      box(0.08, 0.52, 0.1, 0.77, 1.22, 0.62), box(0.08, 0.52, 0.1, -0.77, 1.22, 0.62), box(0.08, 0.52, 0.12, 0.77, 1.22, -1.12), box(0.08, 0.52, 0.12, -0.77, 1.22, -1.12)];
+  const m = pbr('car' + color, color, 0.28, 0.6); m.clearCoat.isEnabled = true; m.clearCoat.intensity = 0.9;
+  const bodyM = B.Mesh.MergeMeshes(bodyParts, true); bodyM.material = m; bodyM.parent = root;
+  // Scheiben
+  const cabin = van ? box(1.7, 0.6, 0.5, 0, 1.45, 2.12) : box(1.56, 0.54, 1.78, 0, 1.22, -0.25);
   cabin.material = glass; cabin.parent = root;
+  // Stoßstangen, Kühlergrill, Kennzeichen
+  const trim = B.Mesh.MergeMeshes([box(1.86, 0.22, 0.16, 0, 0.42, L + 0.02), box(1.86, 0.22, 0.16, 0, 0.42, -L - 0.02), box(0.8, 0.16, 0.03, 0, van ? 0.9 : 0.72, L + 0.01)], true);
+  trim.material = trimMat; trim.parent = root;
+  const plate = B.Mesh.MergeMeshes([box(0.52, 0.12, 0.02, 0, 0.45, L + 0.11), box(0.52, 0.12, 0.02, 0, 0.62, -L - 0.01)], true); plate.material = plateMat; plate.parent = root;
   for (const [x, z] of [[-0.85, 1.35], [0.85, 1.35], [-0.85, -1.35], [0.85, -1.35]]) {
     const w = wheelTpl.createInstance('w'); w.parent = root; w.position.set(x, 0.33, z * (van ? 1.08 : 1));
   }
-  const hl = B.MeshBuilder.CreateBox('hl', { width: 1.4, height: 0.12, depth: 0.04 }, scene); hl.material = lightMat; hl.parent = root; hl.position.set(0, van ? 0.95 : 0.78, (van ? 2.3 : 2.1) + 0.01);
-  const tl = B.MeshBuilder.CreateBox('tl', { width: 1.5, height: 0.12, depth: 0.04 }, scene); tl.material = tailMat; tl.parent = root; tl.position.set(0, van ? 0.95 : 0.82, -(van ? 2.3 : 2.1) - 0.01);
+  const ly = van ? 0.95 : 0.76;
+  const hl = B.Mesh.MergeMeshes([box(0.36, 0.13, 0.03, 0.6, ly, L + 0.005), box(0.36, 0.13, 0.03, -0.6, ly, L + 0.005)], true); hl.material = lightMat; hl.parent = root;
+  const tl = B.Mesh.MergeMeshes([box(0.34, 0.14, 0.03, 0.62, ly + 0.04, -L - 0.005), box(0.34, 0.14, 0.03, -0.62, ly + 0.04, -L - 0.005)], true); tl.material = tailMat; tl.parent = root;
+  const br = B.Mesh.MergeMeshes([box(0.3, 0.1, 0.02, 0.62, ly + 0.04, -L - 0.03), box(0.3, 0.1, 0.02, -0.62, ly + 0.04, -L - 0.03)], true); br.material = brakeMat; br.parent = root; br.setEnabled(false);
+  const blink = (sx) => { const b = B.Mesh.MergeMeshes([box(0.12, 0.1, 0.03, sx * 0.86, ly, L + 0.01), box(0.12, 0.1, 0.03, sx * 0.86, ly + 0.04, -L - 0.03), box(0.03, 0.06, 0.12, sx * 0.95, 1.02, van ? 1.55 : 0.55)], true); b.material = blinkMat; b.parent = root; b.setEnabled(false); return b; };
+  const beam = B.MeshBuilder.CreateGround('beam', { width: 3.4, height: 9 }, scene);
+  beam.material = beamMat; beam.parent = root; beam.position.set(0, 0.05, L + 4.6); beam.rotation.y = Math.PI; beam.setEnabled(isNight());
   caster(bodyM); caster(cabin); bodyM.receiveShadows = true;
+  root.metadata = { brake: br, blinkR: blink(1), blinkL: blink(-1), beam, wheels: root.getChildren((n) => n.name === 'w') };
   return root;
 }
 const nodeXZ = (n) => [streetPos(n[0]), streetPos(n[1])];
@@ -858,6 +974,7 @@ function updateFlyingCar(c, dt) {
   }
 }
 function updateCars(dt) {
+  sigT += dt; updateSignals();
   for (const c of cars) {
     if (c.fly) { updateFlyingCar(c, dt); continue; }
     // Wie schnell darf ich? Hindernis vorne (Auto oder Fahrrad)
@@ -879,15 +996,31 @@ function updateCars(dt) {
     c.blocked = bikeBlock && target < 1 ? c.blocked + dt : 0;
     if (c.blocked > 1.6 && c.honk <= 0) { c.honk = 5; audio.honk(Math.hypot(c.x - player.x, c.z - player.z)); }
     c.honk -= dt;
+    // Rote Ampel: vor der Haltelinie stehen bleiben
+    if (c.phase === 'straight') {
+      const dist = c.len - c.t, st = sigState(c.d[0] ? 'x' : 'z');
+      if (dist > 0.6 && (st === 'r' || (st === 'y' && dist > 5))) target = Math.min(target, Math.max(0, (dist - 0.8) * 1.1));
+      // rechtzeitig entscheiden, wohin es geht, und blinken
+      if (!c.next && dist < 24) {
+        c.next = pickNext(c.a, c.b);
+        const Bn = nodeXZ(c.b), Nn = nodeXZ(c.next), d2 = [Math.sign(Nn[0] - Bn[0]), Math.sign(Nn[1] - Bn[1])];
+        c.blink = d2[0] === c.d[0] && d2[1] === c.d[1] ? 0 : d2[0] === c.r[0] && d2[1] === c.r[1] ? 1 : -1;
+      }
+    }
     const acc = target > c.speed ? 2.6 : 7;
+    const md = c.mesh.metadata;
+    md.brake.setEnabled(target < c.speed - 0.15 || (c.speed < 0.2 && target < 0.3));
+    const blinkOn = Math.floor(sigT * 2.8) % 2 === 0;
+    md.blinkR.setEnabled(c.blink === 1 && blinkOn); md.blinkL.setEnabled(c.blink === -1 && blinkOn);
+    for (const w of md.wheels) w.rotation.x += c.speed * dt / 0.33;
     c.speed += clamp(target - c.speed, -acc * dt, acc * dt);
     // Vorwärts
     if (c.phase === 'straight') {
       c.t += c.speed * dt;
-      if (c.t >= c.len) { c.next = pickNext(c.a, c.b); carCorner(c); c.phase = 'corner'; c.t = 0; }
+      if (c.t >= c.len) { c.next = c.next || pickNext(c.a, c.b); carCorner(c); c.phase = 'corner'; c.t = 0; }
     } else {
       c.t += (c.speed * dt) / c.clen;
-      if (c.t >= 1) { c.a = c.b; c.b = c.next; carSegment(c); c.phase = 'straight'; c.t = 0; }
+      if (c.t >= 1) { c.a = c.b; c.b = c.next; c.next = null; c.blink = 0; carSegment(c); c.phase = 'straight'; c.t = 0; }
     }
     const p = carPose(c);
     c.x = p.x; c.z = p.z; c.fwd = [p.fx, p.fz];
@@ -1262,6 +1395,14 @@ function physics(dt) {
   if (Math.abs(nx) > lim || Math.abs(nz) > lim) { nx = clamp(nx, -lim, lim); nz = clamp(nz, -lim, lim); player.rider.speed *= 0.5; }
   const dist = Math.hypot(nx - player.x, nz - player.z);
   player.x = nx; player.z = nz;
+  // Über eine rote Ampel gefahren?
+  const ix = Math.round((nx + CITY_HALF) / WORLD.block), iz = Math.round((nz + CITY_HALF) / WORLD.block);
+  const inX = ix >= 0 && iz >= 0 && ix < WORLD.grid && iz < WORLD.grid && Math.abs(nx - streetPos(ix)) < WORLD.road / 2 && Math.abs(nz - streetPos(iz)) < WORLD.road / 2;
+  if (inX && !player.inX && !high && Math.abs(v) > 2) {
+    const axis = Math.abs(Math.sin(player.heading)) > Math.abs(Math.cos(player.heading)) ? 'x' : 'z';
+    if (sigState(axis) === 'r') toast('🚦 Rote Ampel!', 'bad', 'Bei Rot musst du warten');
+  }
+  player.inX = inX;
   player.distAcc += dist;
   if (player.distAcc > 100) { save.km += player.distAcc / 1000; player.distAcc = 0; persist(); }
   player.y = groundY(nx, nz) + player.alt;
@@ -1550,7 +1691,7 @@ $('quality').onchange = () => { setSetting('quality', $('quality').value); if (c
 $('weather').value = weather; $('look').value = look;
 $('weather').onchange = () => { weather = $('weather').value; setSetting('weather', weather); applyWeather(); };
 $('look').onchange = () => { look = $('look').value; setSetting('look', look); applyLook(); };
-$('daytime').onchange = () => { daytime = $('daytime').value; setSetting('daytime', daytime); applyDaytime(); };
+$('daytime').onchange = () => { daytime = $('daytime').value; setSetting('daytime', daytime); applyLook(); applyDaytime(); };
 $('shift').onchange = () => { shiftMode = $('shift').value; setSetting('shift', shiftMode); };
 $('traffic').onchange = () => { trafficCount = Number($('traffic').value); setSetting('traffic', trafficCount); spawnCars(trafficCount); };
 
@@ -1682,14 +1823,14 @@ function applyLook() {
     c.shadowsHue = 170; c.shadowsDensity = 14; c.shadowsExposure = -10;
     ip.colorCurves = c;
   }
-  ip.contrast = real ? 1.3 : 1.15; ip.exposure = real ? 1.02 : 1.05;
+  ip.contrast = real ? 1.3 : 1.15; ip.exposure = (real ? 1.02 : 1.05) * (isNight() ? 1.35 : 1);
   ip.vignetteWeight = real ? 2.4 : 1.2;
-  pipeline.bloomEnabled = QUAL === 'high' || nightOn || (real && QUAL !== 'low');
+  pipeline.bloomEnabled = HI || isNight() || (real && QUAL !== 'low');
   pipeline.bloomThreshold = real ? 0.72 : 0.85; pipeline.bloomWeight = real ? 0.38 : 0.25; pipeline.bloomKernel = 64;
   pipeline.grainEnabled = real && QUAL !== 'low';
   if (pipeline.grainEnabled) { pipeline.grain.intensity = 6; pipeline.grain.animated = true; }
-  pipeline.chromaticAberrationEnabled = real && QUAL === 'high';
-  if (pipeline.chromaticAberrationEnabled) pipeline.chromaticAberration.aberrationAmount = 10;
+  pipeline.chromaticAberrationEnabled = real && HI;
+  if (pipeline.chromaticAberrationEnabled) pipeline.chromaticAberration.aberrationAmount = 4;
 }
 
 // ---------- Fußgänger auf den Gehwegen ----------
@@ -1870,8 +2011,31 @@ const rainbow = createRainbow(scene, trailNode, 1.1);
 const flyBtns = holdButtons([{ key: 'up', label: '⬆' }, { key: 'down', label: '⬇' }]);
 const headlight = new B.SpotLight('headlight', new V3(0, 1.1, 0.7), new V3(0, -0.25, 1), 1.0, 2, scene);
 headlight.parent = bikeRoot; headlight.diffuse = new C3(1, 0.95, 0.8); headlight.intensity = 0; headlight.range = 40;
+// Nachts: Fahrradlicht, Autoscheinwerfer mit Lichtkegel, erleuchtete Fenster
+const lampPools = B.MeshBuilder.CreateGround('lampPool', { width: 9, height: 9 }, scene);
+{
+  const pt = new B.DynamicTexture('poolTex', { width: 128, height: 128 }, scene, false), c = pt.getContext();
+  const g = c.createRadialGradient(64, 64, 2, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,210,140,0.55)'); g.addColorStop(0.5, 'rgba(255,200,120,0.2)'); g.addColorStop(1, 'rgba(255,200,120,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 128, 128); pt.update(); pt.hasAlpha = true;
+  const pm = new B.StandardMaterial('poolM', scene);
+  pm.diffuseTexture = pt; pm.emissiveTexture = pt; pm.disableLighting = true; pm.useAlphaFromDiffuseTexture = true; pm.alphaMode = B.Engine.ALPHA_ADD; pm.zOffset = -3;
+  lampPools.material = pm;
+  const mats = new Float32Array(lampSpots.length * 16), m = new M4();
+  lampSpots.forEach(([x, z], k) => { M4.TranslationToRef(x, CURB + 0.03, z, m); m.copyToArray(mats, k * 16); });
+  lampPools.thinInstanceSetBuffer('matrix', mats, 16, true); lampPools.alwaysSelectAsActiveMesh = true;
+}
+nightHook = (n) => {
+  headlight.intensity = n ? 180 : 0;
+  lampPools.setEnabled(n);
+  lightMat.emissiveColor = n ? new C3(2.2, 2.05, 1.7) : new C3(0.9, 0.85, 0.7);
+  tailMat.emissiveColor = n ? new C3(1.3, 0.08, 0.04) : new C3(0.45, 0.04, 0.02);
+  for (const c of cars) c.mesh.metadata.beam.setEnabled(n);
+  for (const m of buildingMats.values()) m.emissiveColor = n ? new C3(1.1, 1.1, 1.1) : C3.Black();
+};
+nightHook(isNight());
 function setNight(v) {
-  nightOn = v; headlight.intensity = v ? 60 : 0;
+  nightOn = v;
   applyLook();
   applyDaytime();
 }
@@ -1917,12 +2081,12 @@ const admin = setupAdmin({
     { label: '📦 Zum Auftrag', close: true, run: () => { if (!job) return 'Kein Auftrag aktiv'; const t = mode === 'pickup' ? job.from : job.to; teleport(t.x + 1, t.z + 1); } },
     { label: '⛰️ Höchster Punkt', close: true, run: () => { let b = world.loopPts[0]; for (const p of world.loopPts) if (p[1] > b[1]) b = p; teleport(b[0], b[2]); } },
     { section: 'Welt' },
-    { label: '☀️ Tageszeit wechseln', run: () => { const o = ['morning', 'noon', 'evening']; daytime = o[(o.indexOf(daytime) + 1) % 3]; setSetting('daytime', daytime); $('daytime').value = daytime; applyDaytime(); return { morning: 'Morgen', noon: 'Mittag', evening: 'Abendsonne' }[daytime]; } },
+    { label: '☀️ Tageszeit wechseln', run: () => { const o = ['morning', 'noon', 'evening', 'night']; daytime = o[(o.indexOf(daytime) + 1) % 4]; setSetting('daytime', daytime); $('daytime').value = daytime; applyLook(); applyDaytime(); return { morning: 'Morgen', noon: 'Mittag', evening: 'Abendsonne', night: 'Nacht' }[daytime]; } },
     { label: '✅ Auftrag erledigen', close: true, run: () => { if (!job) return 'Kein Auftrag aktiv'; mode = 'deliver'; jobTimer = 0; teleport(job.to.x, job.to.z); } },
     { section: 'Spielstand' },
     { label: '🗑️ Zurücksetzen', run: () => { if (!confirm('Wirklich den ganzen Spielstand löschen?')) return ''; save = { ...DEFAULT, up: { ...DEFAULT.up }, owned: ['stadt'], colors: {} }; persist(); selectBike('stadt'); renderMenu(); return 'Spielstand zurückgesetzt'; } },
   ],
 });
-Object.assign(window.__fahrrad, { cheat, rainbow, setNight, keys, crash, peds, rd, teleport, bikeRoot, rag, camera });
+Object.assign(window.__fahrrad, { cheat, rainbow, setNight, keys, crash, peds, rd, teleport, bikeRoot, rag, camera, setTime: (t) => { sigT = t; } });
 scene.executeWhenReady(() => { $('play').disabled = false; $('play').textContent = '▶ Losfahren'; });
 $('play').disabled = true;
