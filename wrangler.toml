@@ -16,6 +16,10 @@ class_name = "BikeRoom"
 name = "MONSTER"
 class_name = "MonsterRoom"
 
+[[durable_objects.bindings]]
+name = "ADMIN"
+class_name = "AdminRoom"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["GameRoom"]
@@ -27,3 +31,7 @@ new_sqlite_classes = ["BikeRoom"]
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["MonsterRoom"]
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["AdminRoom"]

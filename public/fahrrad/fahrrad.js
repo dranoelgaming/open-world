@@ -4,7 +4,7 @@ import {
   buildWorld, collideBuildings, makeJob, jobReward, raceReward, fmtTime, rng, fbm,
 } from '/shared/fahrrad.js';
 import { setupAdmin } from '/admin.js';
-import { createRocket, createRainbow, confetti, holdButtons } from '/adminFx.js';
+import { createRocket, createRainbow, confetti, holdButtons, fireworks } from '/adminFx.js';
 
 const B = window.BABYLON;
 const V3 = B.Vector3, Q4 = B.Quaternion, C3 = B.Color3, M4 = B.Matrix;
@@ -980,7 +980,7 @@ function updateCars(dt) {
   for (const c of cars) {
     if (c.fly) { updateFlyingCar(c, dt); continue; }
     // Wie schnell darf ich? Hindernis vorne (Auto oder Fahrrad)
-    let target = cheat.carsStop ? 0 : c.phase === 'corner' && c.turn ? 4.5 : c.cruise;
+    let target = cheat.carsStop ? 0 : c.phase === 'corner' && c.turn ? 4.5 : c.cruise * (cheat.carFast ? 2.3 : 1);
     let gap = Infinity, bikeBlock = false;
     const check = (x, z, isBike) => {
       const rx = x - c.x, rz = z - c.z;
@@ -988,7 +988,7 @@ function updateCars(dt) {
       if (along > 0.5 && along < 16 && lat < (isBike ? 1.9 : 1.6)) { if (along < gap) { gap = along; bikeBlock = isBike; } }
     };
     for (const o of cars) if (o !== c && o.fwd[0] * c.fwd[0] + o.fwd[1] * c.fwd[1] > 0.3) check(o.x, o.z, false);
-    if (!player.crashed) check(player.x, player.z, true);
+    if (!player.crashed && !cheat.ghost) check(player.x, player.z, true);
     if (gap < 16) target = Math.min(target, Math.max(0, (gap - 5.5) * 0.9));
     // Kreuzung frei?
     if (c.phase === 'straight' && c.len - c.t < 4 && c.len - c.t > 0.5) {
@@ -1081,7 +1081,7 @@ const player = {
 };
 player.rider.bike = save.bike;
 let mode = 'free'; // free | pickup | deliver | race
-const cheat = { boost: false, stamina: false, god: false, rocket: false, fly: false, jump: false, size: 1, rainbow: false, time: 1, bowling: false };
+const cheat = { boost: false, stamina: false, god: false, rocket: false, fly: false, jump: false, size: 1, rainbow: false, time: 1, bowling: false, grav: 1, ghost: false, carFast: false, freeze: false };
 let job = null, jobTimer = 0, damage = 0, jobsDone = 0, offer = null;
 let race = null;
 let camMode = 0; // 0 Verfolger, 1 Weit, 2 Helm, 3 Seite
@@ -1350,7 +1350,7 @@ function physics(dt) {
   if (cheat.fly) {
     const vy = (upIn ? 7 : 0) - (downIn ? 7 : 0);
     player.altV = lerp(player.altV, vy, 1 - Math.exp(-dt * 4));
-  } else player.altV -= 9.81 * dt;
+  } else player.altV -= 9.81 * (cheat.grav || 1) * dt;
   player.alt = Math.max(0, Math.min(250, player.alt + player.altV * dt));
   if (player.alt <= 0 && player.altV < 0) { if (player.altV < -6 && !cheat.fly) { player.bump = 0.12; audio.thump(0.5); } player.altV = 0; }
   const high = player.alt > 1.2;
@@ -1377,7 +1377,7 @@ function physics(dt) {
   const hc = high ? { hit: false } : collideCircles(nx, nz, 0.35);
   if (hc.hit) { nx = hc.x; nz = hc.z; if (v > 4.5) { crash('Gegen ein Hindernis!'); return; } player.rider.speed = Math.min(player.rider.speed, 0.5); }
   // Autos
-  for (const c of high ? [] : cars) {
+  for (const c of high || cheat.ghost ? [] : cars) {
     if (c.fly) continue;
     const rx = nx - c.x, rz = nz - c.z;
     const along = rx * c.fwd[0] + rz * c.fwd[1], lat = rx * c.fwd[1] - rz * c.fwd[0];
@@ -1735,7 +1735,7 @@ function updateRagdoll(dt) {
   if (!dt) return;
   rd.t += dt;
   const p = rag.position, q = rag.rotationQuaternion;
-  rd.vel.y -= 9.81 * dt;
+  rd.vel.y -= 9.81 * (cheat.grav || 1) * dt;
   p.addInPlace(rd.vel.scale(dt));
   const w = rd.ang.length();
   if (w > 1e-4) { _axis.copyFrom(rd.ang).scaleInPlace(1 / w); Q4.RotationAxisToRef(_axis, w * dt, _dq); _dq.multiplyToRef(q, q); q.normalize(); }
@@ -1893,7 +1893,7 @@ function updatePeds(dt) {
       if (p.down <= 0) { p.down = 0; p.fallK = 0; }
     } else {
       const dx = player.x - p.x, dz = player.z - p.z, d = Math.hypot(dx, dz);
-      const near = d < 6 && Math.abs(v) > 2 && !player.crashed && player.alt < 1.2;
+      const near = d < 6 && Math.abs(v) > 2 && !player.crashed && player.alt < 1.2 && !cheat.ghost;
       p.side = lerp(p.side, near ? 1.3 : 0, 1 - Math.exp(-dt * 4)); // zur Seite ausweichen
       p.s += p.dir * p.speed * dt * (near ? 0.3 : 1);
       p.phase += dt * p.speed * 5.2 * (near ? 0.3 : 1);
@@ -1901,7 +1901,7 @@ function updatePeds(dt) {
     const [bx, bz, fx, fz, nx, nz] = pedPath(p);
     if (!p.down) { p.x = bx + nx * p.side; p.z = bz + nz * p.side; }
     // Zusammenstoß mit dem Rad
-    if (!p.down && !player.crashed && player.alt < 1.2 && Math.abs(v) > 1.5 && Math.hypot(player.x - p.x, player.z - p.z) < 0.65) {
+    if (!p.down && !cheat.ghost && !player.crashed && player.alt < 1.2 && Math.abs(v) > 1.5 && Math.hypot(player.x - p.x, player.z - p.z) < 0.65) {
       p.down = 4.5; p.fallK = 0; p.fallYaw = player.heading;
       p.hx = p.x + Math.sin(player.heading) * Math.min(2, v * 0.2); p.hz = p.z + Math.cos(player.heading) * Math.min(2, v * 0.2);
       audio.thump(0.7); shake = Math.max(shake, 0.12);
@@ -1943,7 +1943,7 @@ scene.onBeforeRenderObservable.add(() => {
   const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
   if (!paused) {
     acc += dt * cheat.time;
-    while (acc >= FIXED) { physics(FIXED); updateCars(FIXED); updatePeds(FIXED); acc -= FIXED; }
+    while (acc >= FIXED) { physics(FIXED); if (!cheat.freeze) { updateCars(FIXED); updatePeds(FIXED); } acc -= FIXED; }
   } else if (!started) {
     // Im Startmenü: Kamera kreist langsam um das Rad
     player.y = groundY(player.x, player.z);
@@ -2051,7 +2051,36 @@ function teleport(x, z, heading = player.heading) {
   player.safe = { x, z, heading };
   camPos.set(x - Math.sin(heading) * 4, groundY(x, z) + 2, z - Math.cos(heading) * 4);
 }
+const here = () => bikeRoot.position.clone();
+const toggle = (k, label) => { cheat[k] = !cheat[k]; return `${label} ${cheat[k] ? 'an' : 'aus'}`; };
+function party() {
+  cheat.rocket = true; rainbow.on = true; cheat.jump = true;
+  confetti(scene, here().add(new V3(0, 2, 0)), 600); fireworks(scene, here(), 9);
+  audio.bell();
+  return '🎉 PARTY-MODUS! Rakete, Regenbogen und Feuerwerk';
+}
 const admin = setupAdmin({
+  moneyEl: $('money'),
+  combo: party,
+  secrets: [
+    { code: 'rakete', label: 'Rakete an/aus', run: () => toggle('rocket', '🚀 Rakete') },
+    { code: 'flieg', label: 'Fliegen an/aus', run: () => toggle('fly', '🕊️ Fliegen') },
+    { code: 'huepf', label: 'Hüpf-Rad an/aus', run: () => toggle('jump', '🦘 Hüpf-Rad') },
+    { code: 'geist', label: 'Unsichtbar an/aus', run: () => toggle('ghost', '👻 Unsichtbar') },
+    { code: 'mond', label: 'Mond-Schwerkraft', run: () => { cheat.grav = cheat.grav === 0.3 ? 1 : 0.3; return `🌙 Mond-Schwerkraft ${cheat.grav < 1 ? 'an' : 'aus'}`; } },
+    { code: 'bowling', label: 'Auto-Bowling', run: () => toggle('bowling', '🎳 Auto-Bowling') },
+    { code: 'riese', label: 'Riesen-Rad', run: () => { cheat.size = cheat.size > 1 ? 1 : 3; return '🦖 Riese'; } },
+    { code: 'mini', label: 'Mini-Rad', run: () => { cheat.size = cheat.size < 1 ? 1 : 0.4; return '🐭 Mini'; } },
+    { code: 'nacht', label: 'Tag/Nacht', run: () => { setNight(!nightOn); return nightOn ? '🌙 Nacht' : '☀️ Tag'; } },
+    { code: 'regen', label: 'Regen an/aus', run: () => { weather = weather === 'rain' ? 'clear' : 'rain'; $('weather').value = weather; applyWeather(); return weather === 'rain' ? '🌧️ Regen' : '☀️ Sonne'; } },
+    { code: 'gruen', label: 'Alle Ampeln grün', run: () => { sigOverride = sigOverride === 'g' ? null : 'g'; updateSignals(); return sigOverride ? '🟢 Grüne Welle' : '🚦 Ampeln normal'; } },
+    { code: 'geld', label: '+5.000 €', run: () => { addMoney(5000); renderMenu(); return '💰 +5.000 €'; } },
+    { code: 'konfetti', label: 'Konfetti', run: () => { confetti(scene, here().add(new V3(0, 2, 0)), 500); return '🎉 Konfetti'; } },
+    { code: 'feuerwerk', label: 'Feuerwerk', run: () => { fireworks(scene, here()); return '🎆 Feuerwerk'; } },
+    { code: 'weltraum', label: 'Ab ins All', run: () => { cheat.fly = true; player.alt = 180; player.altV = 0; return '🚀 Ab ins All!'; } },
+    { code: 'stopp', label: 'Zeit anhalten', run: () => toggle('freeze', '⏸️ Zeit anhalten') },
+    { code: 'stunt', label: 'Stunt-Sturz', run: () => { const g = cheat.god; cheat.god = false; player.rider = { ...player.rider, speed: 14 }; crash('Stunt! 🤸'); cheat.god = g; return '🤸 Stunt!'; } },
+  ],
   menuCard: document.querySelector('#menu .card'),
   notify: (m) => toast(m, 'info'),
   tools: [
@@ -2077,6 +2106,10 @@ const admin = setupAdmin({
     { label: '⏩ Zeitraffer', toggle: true, get: () => cheat.time > 1, set: (v) => (cheat.time = v ? 2 : 1) },
     { label: '🌙 Nacht', toggle: true, get: () => nightOn, set: (v) => setNight(v) },
     { label: '🎉 Konfetti!', close: true, run: () => { confetti(scene, bikeRoot.position.add(new V3(0, 1.6 * cheat.size, 0)), 500); audio.bell(); } },
+    { label: '🎆 Feuerwerk', close: true, run: () => { fireworks(scene, here()); } },
+    { label: '🌙 Mond-Schwerkraft', toggle: true, get: () => cheat.grav < 1, set: (v) => (cheat.grav = v ? 0.3 : 1) },
+    { label: '🚀 Ab ins All', close: true, run: () => { cheat.fly = true; player.alt = 180; player.altV = 0; return '🚀 180 m hoch – Leertaste/X zum Fliegen'; } },
+    { label: '🎉 Party-Modus', close: true, run: () => party() },
     { label: '💸 Geldregen', close: true, run: () => { addMoney(2500); renderMenu(); for (let k = 0; k < 3; k++) confetti(scene, bikeRoot.position.add(new V3((k - 1) * 2, 4, 2)), 300); return '💸 +2.500 €'; } },
     { section: 'Teleport' },
     { label: '🗺️ Karte: hinklicken', close: true, run: () => { if (paused) { started = true; setPaused(false); } toggleMap(true); return 'Klick auf die Karte = Teleport'; } },
@@ -2092,6 +2125,10 @@ const admin = setupAdmin({
     { label: '🚶 Fußgänger', toggle: true, get: () => pedsOn, set: (v) => { pedsOn = v; for (const p of peds) p.root.setEnabled(v); } },
     { label: '🌧️ Wetter wechseln', run: () => { const o = ['clear', 'cloudy', 'rain']; weather = o[(o.indexOf(weather) + 1) % 3]; setSetting('weather', weather); $('weather').value = weather; applyWeather(); return { clear: '☀️ Sonnig', cloudy: '☁️ Bewölkt', rain: '🌧️ Regen' }[weather]; } },
     { label: '🎬 Film-Look an/aus', run: () => { look = look === 'real' ? 'bunt' : 'real'; setSetting('look', look); $('look').value = look; applyLook(); return look === 'real' ? 'Film-Look an' : 'Bunter Look'; } },
+    { label: '👻 Unsichtbar (Autos sehen dich nicht)', toggle: true, get: () => !!cheat.ghost, set: (v) => (cheat.ghost = v) },
+    { label: '🏎️ Turbo-Autos', toggle: true, get: () => !!cheat.carFast, set: (v) => (cheat.carFast = v) },
+    { label: '⏸️ Zeit anhalten (nur du fährst)', toggle: true, get: () => !!cheat.freeze, set: (v) => (cheat.freeze = v) },
+    { label: '🎳 Alle Fußgänger umwerfen', run: () => { for (const p of peds) { p.down = 4.5; p.fallK = 0; p.fallYaw = Math.random() * 6.28; p.hx = p.x; p.hz = p.z; } return '🎳 Alle liegen!'; } },
     { label: '🤸 Stunt-Sturz', close: true, run: () => { if (paused) { started = true; setPaused(false); } const g = cheat.god; cheat.god = false; player.rider = { ...player.rider, speed: 14 }; crash('Stunt! 🤸'); cheat.god = g; } },
     { section: 'Welt' },
     { label: '☀️ Tageszeit wechseln', run: () => { const o = ['morning', 'noon', 'evening', 'night']; daytime = o[(o.indexOf(daytime) + 1) % 4]; setSetting('daytime', daytime); $('daytime').value = daytime; applyLook(); applyDaytime(); return { morning: 'Morgen', noon: 'Mittag', evening: 'Abendsonne', night: 'Nacht' }[daytime]; } },

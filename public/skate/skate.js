@@ -5,7 +5,7 @@ import {
   upgradeCost, sessionMoney,
 } from '/shared/skate.js';
 import { setupAdmin } from '/admin.js';
-import { createRocket, createRainbow, confetti, holdButtons } from '/adminFx.js';
+import { createRocket, createRainbow, confetti, holdButtons, fireworks } from '/adminFx.js';
 
 const B = window.BABYLON;
 const V3 = B.Vector3, Q4 = B.Quaternion, C3 = B.Color3;
@@ -831,6 +831,7 @@ scene.onBeforeRenderObservable.add(() => {
     const inp = readInput();
     sk.cheat = cheat.rocket || cheat.hover ? { ...cheat, noBail: true } : cheat; // Rakete/Hoverboard: kein Sturz
     sk.up = cheat.mega ? { ...save.up, pop: 14, speed: 8, spin: 8, balance: 8 } : save.up;
+    if (cheat.spin) sk.up = { ...sk.up, spin: 24 }; // Admin: Kreisel
     while (acc >= DT) {
       flipQT += DT;
       const flip = flipQ && flipQT >= 0 ? flipQ : null;
@@ -846,7 +847,7 @@ scene.onBeforeRenderObservable.add(() => {
     if (sk.manual) bankT = 0.0001;
     // Session
     if (mode === 'session') {
-      sessionT -= dt;
+      if (!cheat.endless) sessionT -= dt;
       for (let i = 0; i < ROLLS.length; i++) {
         if (rollsGot.has(i)) continue;
         const r = ROLLS[i];
@@ -979,7 +980,40 @@ function teleport(x, z, heading) {
   Object.assign(sk, { x, z, y: heightAt(x, z), vx: 0, vy: 0, vz: 0, heading, mode: 'ground', flip: null, grab: null, grind: null, manual: null, vert: null });
   sk.safe = { x, z, heading }; camYaw = heading; combo = null; renderCombo();
 }
+const here = () => root.position.clone();
+const flip = (k, label) => { cheat[k] = !cheat[k]; return `${label} ${cheat[k] ? 'an' : 'aus'}`; };
+function randomLook() {
+  const hex = () => '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
+  save.shirt = hex(); save.cap = hex(); persist();
+  shirtMat.albedoColor = C3.FromHexString(save.shirt).toLinearSpace(); capMat.albedoColor = C3.FromHexString(save.cap).toLinearSpace();
+  const d = DECKS[Math.floor(Math.random() * DECKS.length)]; deckMat.albedoTexture = deckTexture(d.id);
+  return '🎨 Neuer Look!';
+}
+function party() {
+  cheat.rocket = true; cheat.hover = true; rainbow.on = true; cheat.x10 = true;
+  confetti(scene, here().add(new V3(0, 2, 0)), 600); fireworks(scene, here(), 9); audio.goal();
+  return '🎉 PARTY-MODUS! Rakete, Hoverboard, Regenbogen, Punkte ×10';
+}
 setupAdmin({
+  moneyEl: $('money'),
+  combo: party,
+  secrets: [
+    { code: 'rakete', label: 'Raketen-Board', run: () => flip('rocket', '🚀 Raketen-Board') },
+    { code: 'hover', label: 'Hoverboard', run: () => flip('hover', '🛸 Hoverboard') },
+    { code: 'mond', label: 'Mondschwerkraft', run: () => { cheat.grav = cheat.grav < 1 ? 1 : 0.4; return `🌙 Mondschwerkraft ${cheat.grav < 1 ? 'an' : 'aus'}`; } },
+    { code: 'unfallfrei', label: 'Kein Sturz', run: () => flip('noBail', '🛡️ Kein Sturz') },
+    { code: 'kreisel', label: 'Super-Drehen', run: () => flip('spin', '🌀 Super-Drehen') },
+    { code: 'riese', label: 'Riesen-Skater', run: () => { cheat.size = cheat.size > 1 ? 1 : 2.5; return '🦖 Riese'; } },
+    { code: 'mini', label: 'Mini-Skater', run: () => { cheat.size = cheat.size < 1 ? 1 : 0.45; return '🐭 Mini'; } },
+    { code: 'brett', label: 'Riesen-Board', run: () => { cheat.board = cheat.board > 1 ? 1 : 2.6; return '🛹 Riesen-Board'; } },
+    { code: 'punkte', label: 'Punkte ×10', run: () => flip('x10', '✨ Punkte ×10') },
+    { code: 'zeitlupe', label: 'Zeitlupe', run: () => { cheat.time = cheat.time < 1 ? 1 : 0.35; return `🐌 Zeitlupe ${cheat.time < 1 ? 'an' : 'aus'}`; } },
+    { code: 'endlos', label: 'Session ohne Zeitlimit', run: () => flip('endless', '♾️ Endlos-Session') },
+    { code: 'geld', label: '+5.000 €', run: () => { save.money += 5000; persist(); checkGoals(); renderMenu(); return '💰 +5.000 €'; } },
+    { code: 'konfetti', label: 'Konfetti', run: () => { confetti(scene, here().add(new V3(0, 2, 0)), 500); return '🎉 Konfetti'; } },
+    { code: 'feuerwerk', label: 'Feuerwerk', run: () => { fireworks(scene, here()); return '🎆 Feuerwerk'; } },
+    { code: 'farbe', label: 'Zufalls-Look', run: () => randomLook() },
+  ],
   menuCard: document.querySelector('#menu .card'),
   notify: (m) => toast(m, 'gold'),
   tools: [
@@ -1003,6 +1037,11 @@ setupAdmin({
     { label: '🌈 Regenbogen-Spur', toggle: true, get: () => rainbow.on, set: (v) => (rainbow.on = v) },
     { label: '🐌 Zeitlupe', toggle: true, get: () => cheat.time < 1, set: (v) => (cheat.time = v ? 0.35 : 1) },
     { label: '🎉 Konfetti!', close: true, run: () => { confetti(scene, root.position.add(new V3(0, 2 * cheat.size, 0)), 500); audio.goal(); } },
+    { label: '🎆 Feuerwerk', close: true, run: () => { fireworks(scene, here()); } },
+    { label: '🌀 Super-Drehen', toggle: true, get: () => !!cheat.spin, set: (v) => (cheat.spin = v) },
+    { label: '♾️ Endlos-Session', toggle: true, get: () => !!cheat.endless, set: (v) => (cheat.endless = v) },
+    { label: '🎨 Zufalls-Look', run: () => randomLook() },
+    { label: '🎉 Party-Modus', close: true, run: () => party() },
     { label: '💸 Geldregen', close: true, run: () => { save.money += 2500; persist(); checkGoals(); for (let k = 0; k < 3; k++) confetti(scene, root.position.add(new V3((k - 1) * 2, 4, 1)), 300); return '💸 +2.500 €'; } },
     { section: 'Session' },
     { label: '⏱ +60 Sekunden', run: () => { if (mode !== 'session') return 'Keine Session aktiv'; sessionT += 60; return '+60 s'; } },

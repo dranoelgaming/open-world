@@ -6,12 +6,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { ADMIN_NAME } from '../shared/world.js';
-import { openDb, openBikeDb, openMonsterDb } from './db.js';
+import { openDb, openBikeDb, openMonsterDb, openAdminDb } from './db.js';
 import { createGame } from './game.js';
 import { createBikeGame } from './bike.js';
 import { createMonsterGame } from './monster.js';
 import { externalAssetUrl } from '../shared/assets.js';
-import { createAdminCheck } from './adminCheck.js';
+import { createAdminService } from './adminCheck.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 3000);
@@ -32,9 +32,9 @@ const monster = createMonsterGame({ store: monsterStore, adminPassword, fast: pr
 const app = express();
 app.get('/health', (_req, res) => res.send('ok'));
 // Admin-Login für Fahrrad- und Skate-Simulator
-const adminCheck = createAdminCheck({ adminPassword });
-app.post('/api/admin', express.json({ limit: '2kb' }), (req, res) => {
-  const r = adminCheck(req.ip || 'x', req.body);
+const adminService = createAdminService({ adminPassword, store: openAdminDb(dataDir) });
+app.post('/api/admin', express.json({ limit: '2kb' }), async (req, res) => {
+  const r = await adminService(req.ip || 'x', req.body);
   res.status(r.status).json(r.body);
 });
 app.use(express.static(path.join(root, 'public')));

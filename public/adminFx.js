@@ -113,3 +113,24 @@ export function holdButtons(defs) {
   document.body.append(wrap);
   return { state, show(v) { wrap.style.display = v ? 'flex' : 'none'; if (!v) for (const k in state) state[k] = false; } };
 }
+
+/** Feuerwerk: mehrere bunte Explosionen hoch über einer Stelle. */
+export function fireworks(scene, pos, bursts = 7) {
+  for (let k = 0; k < bursts; k++) {
+    setTimeout(() => {
+      const p = pos.add(new V3((Math.random() - 0.5) * 24, 14 + Math.random() * 12, (Math.random() - 0.5) * 24));
+      const ps = new B.ParticleSystem('fw', 500, scene);
+      ps.particleTexture = dot(scene); ps.emitter = p;
+      ps.minEmitBox = ps.maxEmitBox = V3.Zero();
+      const hue = Math.random();
+      const col = (h) => { const c = B.Color3.FromHSV(((h % 1) + 1) % 1 * 360, 0.8, 1); return new C4(c.r, c.g, c.b, 1); };
+      ps.color1 = col(hue); ps.color2 = col(hue + 0.12); ps.colorDead = new C4(0.3, 0.2, 0.1, 0);
+      ps.minSize = 0.25; ps.maxSize = 0.5; ps.minLifeTime = 0.9; ps.maxLifeTime = 1.6;
+      ps.createSphereEmitter(0.2, 1);
+      ps.minEmitPower = 9; ps.maxEmitPower = 13; ps.gravity = new V3(0, -5, 0);
+      ps.blendMode = B.ParticleSystem.BLENDMODE_ADD; ps.updateSpeed = 1 / 60;
+      ps.manualEmitCount = 450; ps.targetStopDuration = 0.15; ps.disposeOnStop = true;
+      ps.start();
+    }, k * 380);
+  }
+}

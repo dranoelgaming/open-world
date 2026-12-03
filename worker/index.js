@@ -9,9 +9,7 @@ import { createMonsterGame } from '../server/monster.js';
 import { createMonsterStore } from '../server/monsterStore.js';
 import { FILES, BABYLON_VERSION } from './static.gen.js';
 import { externalAssetUrl } from '../shared/assets.js';
-import { createAdminCheck } from '../server/adminCheck.js';
-
-let adminCheck = null;
+import { createAdminService, createAdminStore } from '../server/adminCheck.js';
 
 // Babylon.js kommt vom npm-CDN (genau die Version aus package-lock), alles andere ist eingebettet.
 const CDN = {
@@ -61,6 +59,20 @@ export class BikeRoom extends DurableObject {
   }
 }
 
+/** Admin-System (Chef + Zeit-Admins) für Fahrrad- und Skate-Simulator, Liste im eigenen SQLite-Speicher. */
+export class AdminRoom extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.handle = createAdminService({ adminPassword: env.ADMIN_PASSWORD, store: createAdminStore(sqlAdapter(ctx)) });
+  }
+  async fetch(request) {
+    let body = null;
+    try { body = JSON.parse((await request.text()).slice(0, 2048)); } catch {}
+    const r = await this.handle(request.headers.get('cf-connecting-ip') || 'x', body);
+    return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  }
+}
+
 /** Monster Morph: Online-Rennen (Lobby, Räume, Bestenliste) in einem Objekt. */
 export class MonsterRoom extends DurableObject {
   constructor(ctx, env) {
@@ -84,13 +96,7 @@ export default {
     if (url.pathname === '/fahrrad') return Response.redirect(url.origin + '/fahrrad/', 301);
     if (url.pathname === '/skate') return Response.redirect(url.origin + '/skate/', 301);
     if (url.pathname === '/health') return new Response('ok');
-    if (url.pathname === '/api/admin' && request.method === 'POST') {
-      adminCheck ||= createAdminCheck({ adminPassword: env.ADMIN_PASSWORD });
-      let body = null;
-      try { body = JSON.parse((await request.text()).slice(0, 2048)); } catch {}
-      const r = adminCheck(request.headers.get('cf-connecting-ip') || 'x', body);
-      return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } });
-    }
+    if (url.pathname === '/api/admin' && request.method === 'POST') return env.ADMIN.get(env.ADMIN.idFromName('main')).fetch(request);
     if (CDN[url.pathname]) {
       const r = await fetch(CDN[url.pathname], { cf: { cacheEverything: true, cacheTtl: 86400 } });
       return new Response(r.body, { status: r.status, headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=86400' } });

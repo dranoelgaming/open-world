@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createStore } from './store.js';
 import { createBikeStore } from './bikeStore.js';
 import { createMonsterStore } from './monsterStore.js';
+import { createAdminStore } from './adminCheck.js';
 
 function openSqlite(dataDir, file, create) {
   fs.mkdirSync(dataDir, { recursive: true });
@@ -21,3 +22,4 @@ function openSqlite(dataDir, file, create) {
 export const openDb = (dataDir) => openSqlite(dataDir, 'game.db', createStore);
 export const openBikeDb = (dataDir) => openSqlite(dataDir, 'bike.db', createBikeStore);
 export const openMonsterDb = (dataDir) => openSqlite(dataDir, 'monster.db', createMonsterStore);
+export const openAdminDb = (dataDir) => openSqlite(dataDir, 'admin.db', createAdminStore);
