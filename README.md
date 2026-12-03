@@ -39,6 +39,64 @@ Unter **`/bike/`** (lokal http://localhost:3000/bike/) läuft ein eigenes Fahrra
 Auf Handy/Tablet: Regler links unten = lenken, Knöpfe rechts (BREMSE, ⬆, ↺, ↻, TRICKS, 🚶, 📷).
 Admin (`dranoelgaming`) im Chat: `/kick Name`, `/ban Name`, `/unban Name`, `/say Text`.
 
+## 👑 Admin-Werkzeuge im Fahrrad- und Skate-Simulator
+
+Im Menü unten auf **„👑 Admin-Login“** tippen (oder **F2** drücken).
+
+- **Chef `dranoelgaming`:** Login mit dem Admin-Passwort des Servers (`ADMIN_PASSWORD`, auf Cloudflare als Secret gespeichert, steht nicht im Code)
+- **Admin auf Zeit:** Nur der Chef kann im Admin-Menü anderen Spielern Admin geben: Name eintragen, Zeitspanne wählen (5 Minuten bis 30 Tage, eigene Minuten oder für immer) und den angezeigten **Admin-Code** weitergeben. Der Spieler loggt sich mit seinem Namen und dem Code ein. Der Chef sieht alle aktiven Admins mit Restzeit, kann verlängern (+1 Std) oder sofort entfernen. Ist die Zeit um, endet der Admin-Modus automatisch (Countdown oben am ⏳-Knopf)
+- Der Server prüft alles über `POST /api/admin` (Aktionen `login`, `check`, `grant`, `list`, `revoke`; signierte Tokens; Liste in SQLite bzw. im Durable Object `AdminRoom`). Nach 5 falschen Versuchen ist die Adresse 10 Minuten gesperrt
+- **Geheimcodes:** **F4** drücken (oder 5× schnell auf das Geld tippen) und einen Code eintippen, z. B. `rakete`, `flieg`, `geist`, `mond`, `nacht`, `regen`, `gruen`, `feuerwerk`, `weltraum`, `stopp`, `stunt` (Fahrrad) oder `rakete`, `hover`, `kreisel`, `endlos`, `brett`, `farbe`, `feuerwerk` (Skate). Alle Codes stehen im Admin-Menü. Sie wirken nur für Admins. `dranoel` öffnet den Admin-Login
+- **Geheime Kombination:** ↑ ↑ ↓ ↓ ← → ← → startet den Party-Modus (Rakete, Regenbogen, Feuerwerk …)
+- **Fotomodus:** blendet alle Anzeigen aus (F2 beendet ihn)
+- **Fahrrad-Simulator:** Geld (+1.000/+10.000 €), alle Räder, alle Upgrades, Superkraft ×3, unendliche Ausdauer, unverwundbar, Verkehr an/aus, Teleport (Stadtmitte, Zeitfahr-Start, Auftrag, höchster Punkt), Tageszeit, Auftrag sofort erledigen, Spielstand zurücksetzen
+- **Skate-Simulator:** Geld, alle Boards, Können auf Maximum, alle Ziele, Mondschwerkraft, kein Sturz, Mega-Sprung und Tempo, +60 s Session-Zeit, alle goldenen Rollen, Teleport (Quarterpipe, Halfpipe, Treppe, Funbox), Spielstand zurücksetzen
+- **Admin-Spaß im Fahrrad-Simulator:** 🚀 Raketen-Antrieb (Shift, bis ~160 km/h), 🕊️ Fliegen (Leertaste hoch, X runter, in der Luft keine Hindernisse), 🦘 Hüpf-Rad (Leertaste), 🎳 Auto-Bowling (angefahrene Autos fliegen weg), 🦖 Riesen-Rad und 🐭 Mini-Rad, 🌈 Regenbogen-Spur, 🐌 Zeitlupe und ⏩ Zeitraffer, 🌙 Nacht mit Fahrradlicht und leuchtenden Laternen, 🎉 Konfetti, 💸 Geldregen, Teleport per Klick auf die große Karte. Dazu Stadt & Verkehr: alle Ampeln grün oder rot, alle Autos anhalten, Stau mit 40 Autos, Fußgänger an/aus, Wetter wechseln, Film-Look an/aus, Stunt-Sturz, unsichtbar, Turbo-Autos, Zeit anhalten, alle Fußgänger umwerfen, Feuerwerk, Mond-Schwerkraft, ab ins All, Party-Modus
+- **Admin-Spaß im Skate-Simulator:** 🚀 Raketen-Board (W), 🛸 Hoverboard (Leertaste in der Luft halten), ✨ Punkte ×10, 🦖 Riesen-Skater, 🐭 Mini-Skater, 🛹 Riesen-Board, 🌈 Regenbogen-Spur, 🐌 Zeitlupe, 🎉 Konfetti, 💸 Geldregen, 🎆 Feuerwerk, 🌀 Super-Drehen, ♾️ Endlos-Session, 🎨 Zufalls-Look, 🎉 Party-Modus
+- Hinweis: Beide Spiele speichern im Browser. Der Code schützt das Admin-Menü, aber wer sich auskennt, kann seinen eigenen Spielstand im Browser trotzdem ändern
+
+## 🛹 Skate-Simulator
+
+Unter **`/skate/`** (lokal http://localhost:3000/skate/) läuft ein Skate-Simulator für eine Person:
+
+- **Skatepark:** Quarterpipes, eine Halfpipe, eine Funbox mit Rail, Kicker, Ledges, Flachrails sowie eine Plattform mit Treppe, Geländer und Bank-Rampe. Dazu Graffiti, ein Zaun und die Stadt drumherum
+- **Fahrphysik:** Das Board rollt auf einem Höhenfeld (echte Schwerkraft in Rundungen). Anschieben, Bremsen, Pumpen in der Halfpipe (W halten), Vert-Air an der Kante, Fakie-Landungen
+- **Tricks:** Ollie, Kickflip, Heelflip, Pop Shove-it, 360 Flip, Varial Kickflip, Hardflip, Indy und Melon Grab, Drehungen (180–900), Manuals
+- **Grinds:** 50-50, 5-0, Nosegrind, Crooked, Boardslide, Lipslide auf Rails, Kanten und Coping, mit Gleichgewichts-Anzeige
+- **Combos:** Tricks hintereinander ergeben Punkte × Anzahl. Wiederholungen zählen weniger, ein Manual nach der Landung hält die Combo am Leben, ein Sturz kostet sie
+- **Session (2 Minuten):** Punkte sammeln und 5 goldene Rollen finden. 11 Ziele mit Belohnung, Bestwert, Geld je nach Punkten
+- **Shop:** 6 Boards mit eigener Grafik, Können (Tempo, Pop, Drehen, Gleichgewicht), Farbe von T-Shirt und Mütze. Regular- oder Goofy-Stellung
+- 4 Kameras (C) inklusive Fischauge, eingebauter Hip-Hop-Beat (M), Touch-Knöpfe für Handy und Tablet
+- Physik, Park, Tricks und Ziele stehen in `shared/skate.js` (Tests: `test/skate.test.js`), Grafik und Spielablauf in `public/skate/skate.js`. Der Spielstand liegt im Browser (localStorage)
+
+| Taste | Aktion |
+|---|---|
+| W / S | Anschieben (halten = pumpen) / Bremsen |
+| A / D | Lenken, in der Luft drehen, Gleichgewicht halten |
+| Leertaste | Ollie |
+| J K L U I O | Kickflip, Heelflip, Shove-it, 360 Flip, Varial, Hardflip |
+| H / G (halten) | Indy / Melon Grab |
+| E (halten) | Manual (mit W/S balancieren) |
+| C · M · R · Esc | Kamera · Musik · Neustart · Menü |
+
+## 🚲 Fahrrad-Simulator
+
+Unter **`/fahrrad/`** (lokal http://localhost:3000/fahrrad/) läuft ein Fahrrad-Simulator für eine Person:
+
+- **Welt:** Stadt mit 36 Häuserblöcken, Bürgersteigen, Zebrastreifen, Laternen, Park und 8 Läden. Drumherum eine 3 km lange Landstraße durch Hügel, Wälder und an Seen vorbei, mit 5 Bauernhöfen
+- **Fahrphysik:** Tretkraft, Drehmoment und Trittfrequenz, echte Gangübersetzungen, Luft- und Rollwiderstand, Steigungen, Bremse, Kurvenlage. Gras bremst (außer beim Mountainbike), Bordsteine rütteln
+- **Ausdauer:** Normales Treten geht immer, Sprinten (Shift) kostet Kraft. Trinkflaschen an der Straße füllen sie wieder auf
+- **Verkehr:** Autos fahren durch die Stadt, biegen ab, bremsen für dich und hupen, wenn du im Weg stehst. Ein Zusammenstoß heißt Sturz
+- **Realismus:** Beim Sturz fliegt der Fahrer vom Rad, überschlägt sich und bleibt liegen. Fußgänger laufen auf den Gehwegen, weichen aus und fallen um, wenn man sie anfährt. Wetter (sonnig, bewölkt, Regen mit nassen, spiegelnden Straßen und Regengeräusch) und ein Film-Look (entsättigte Farben, warme Lichter, Körnung, Glühen), beides in den Einstellungen
+- **Verkehr wie echt:** Ampeln an allen Kreuzungen (Autos halten bei Rot, Hinweis wenn du über Rot fährst), Autos mit Stoßstangen, Spiegeln, Kennzeichen, Scheinwerfern, Bremslichtern und Blinkern
+- **Nacht:** Tageszeit „Nacht“ mit erleuchteten Fenstern, Lichtkegeln unter Laternen und vor Autos und Fahrradlicht
+- **Mehr Pixel:** Grafikstufe „Ultra“ (rendert über Bildschirm-Auflösung, 4096er-Schatten, 8× Kantenglättung), auf Hoch und Ultra 2k-Fototexturen; Straße und Gehweg haben echte Fototexturen (Poly Haven, CC0)
+- **Lieferaufträge (J):** Beim Laden abholen, in der Zeit ausliefern, Zeitbonus. Zerbrechliche Ware geht bei Stürzen kaputt
+- **Zeitfahren:** Am blauen Strahl startet ein Rennen durch 12 Tore auf der Landstraße, mit Rekord
+- **Fahrradladen:** Hollandrad, Trekkingrad, Mountainbike, Rennrad und E-Bike. Dazu Training, Ausdauer-Training, Lenkerkorb und Rahmenfarbe
+- Schaltautomatik oder selbst schalten (Q/E), 4 Kameras (C), Minikarte und große Karte (M), Klingel (B), Tageszeit, Verkehrsmenge, Touch-Steuerung
+- Physik, Welt und Aufträge stehen in `shared/fahrrad.js` (Tests: `test/fahrrad.test.js`), Grafik und Spielablauf in `public/fahrrad/fahrrad.js`. Der Spielstand liegt im Browser (localStorage)
+
 ## 👹 Monster Morph
 
 Unter **`/monster/`** (lokal http://localhost:3000/monster/) läuft ein 3D-Runner: Dein Monster rennt über einen Steindamm durch einen Lava-Canyon und verwandelt sich unterwegs.
