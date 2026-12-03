@@ -39,6 +39,30 @@ Unter **`/bike/`** (lokal http://localhost:3000/bike/) läuft ein eigenes Fahrra
 Auf Handy/Tablet: Regler links unten = lenken, Knöpfe rechts (BREMSE, ⬆, ↺, ↻, TRICKS, 🚶, 📷).
 Admin (`dranoelgaming`) im Chat: `/kick Name`, `/ban Name`, `/unban Name`, `/say Text`.
 
+## 🛹 Skate-Simulator
+
+Unter **`/skate/`** (lokal http://localhost:3000/skate/) läuft ein Skate-Simulator für eine Person:
+
+- **Skatepark:** Quarterpipes, eine Halfpipe, eine Funbox mit Rail, Kicker, Ledges, Flachrails sowie eine Plattform mit Treppe, Geländer und Bank-Rampe. Dazu Graffiti, ein Zaun und die Stadt drumherum
+- **Fahrphysik:** Das Board rollt auf einem Höhenfeld (echte Schwerkraft in Rundungen). Anschieben, Bremsen, Pumpen in der Halfpipe (W halten), Vert-Air an der Kante, Fakie-Landungen
+- **Tricks:** Ollie, Kickflip, Heelflip, Pop Shove-it, 360 Flip, Varial Kickflip, Hardflip, Indy und Melon Grab, Drehungen (180–900), Manuals
+- **Grinds:** 50-50, 5-0, Nosegrind, Crooked, Boardslide, Lipslide auf Rails, Kanten und Coping, mit Gleichgewichts-Anzeige
+- **Combos:** Tricks hintereinander ergeben Punkte × Anzahl. Wiederholungen zählen weniger, ein Manual nach der Landung hält die Combo am Leben, ein Sturz kostet sie
+- **Session (2 Minuten):** Punkte sammeln und 5 goldene Rollen finden. 11 Ziele mit Belohnung, Bestwert, Geld je nach Punkten
+- **Shop:** 6 Boards mit eigener Grafik, Können (Tempo, Pop, Drehen, Gleichgewicht), Farbe von T-Shirt und Mütze. Regular- oder Goofy-Stellung
+- 4 Kameras (C) inklusive Fischauge, eingebauter Hip-Hop-Beat (M), Touch-Knöpfe für Handy und Tablet
+- Physik, Park, Tricks und Ziele stehen in `shared/skate.js` (Tests: `test/skate.test.js`), Grafik und Spielablauf in `public/skate/skate.js`. Der Spielstand liegt im Browser (localStorage)
+
+| Taste | Aktion |
+|---|---|
+| W / S | Anschieben (halten = pumpen) / Bremsen |
+| A / D | Lenken, in der Luft drehen, Gleichgewicht halten |
+| Leertaste | Ollie |
+| J K L U I O | Kickflip, Heelflip, Shove-it, 360 Flip, Varial, Hardflip |
+| H / G (halten) | Indy / Melon Grab |
+| E (halten) | Manual (mit W/S balancieren) |
+| C · M · R · Esc | Kamera · Musik · Neustart · Menü |
+
 ## 🚲 Fahrrad-Simulator
 
 Unter **`/fahrrad/`** (lokal http://localhost:3000/fahrrad/) läuft ein Fahrrad-Simulator für eine Person:

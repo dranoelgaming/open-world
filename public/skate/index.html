@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1a1a22">
+  <title>Skate-Simulator</title>
+  <link rel="stylesheet" href="/skate/style.css">
+  <script src="/lib/babylonjs/babylon.js"></script>
+  <script src="/lib/babylonjs-materials/babylonjs.materials.min.js"></script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- Menü -->
+  <div id="menu" class="screen">
+    <div class="card">
+      <h1>🛹 SKATE-<span>SIMULATOR</span></h1>
+      <p class="sub">Ollies, Flips, Grinds und Vert-Air im Skatepark.</p>
+      <div class="stats">
+        <div><small>Geld</small><b id="mMoney">0 €</b></div>
+        <div><small>Bestwert</small><b id="mBest">0</b></div>
+        <div><small>Ziele</small><b id="mGoals">0/0</b></div>
+      </div>
+      <button id="session" class="big">⏱ Session (2 Minuten)</button>
+      <button id="free" class="big alt">🛹 Freies Fahren</button>
+      <div class="tabs">
+        <button data-tab="goals" class="ghost sel">🎯 Ziele</button>
+        <button data-tab="shop" class="ghost">🛒 Shop</button>
+        <button data-tab="settings" class="ghost">⚙️</button>
+        <button data-tab="help" class="ghost">🎮 Tasten</button>
+      </div>
+      <div id="tab-goals" class="tab"><div id="goals" class="list"></div></div>
+      <div id="tab-shop" class="tab" hidden>
+        <h3>Boards</h3>
+        <div id="decks" class="list"></div>
+        <h3>Können</h3>
+        <div id="upgrades" class="list"></div>
+        <label>T-Shirt <input id="shirt" type="color"></label>
+        <label>Mütze <input id="cap" type="color"></label>
+      </div>
+      <div id="tab-settings" class="tab" hidden>
+        <label>Grafik <select id="quality"><option value="high">Hoch</option><option value="medium">Mittel</option><option value="low">Niedrig</option></select></label>
+        <label>Musik <select id="music"><option value="on">An</option><option value="off">Aus</option></select></label>
+        <label>Stellung <select id="stance"><option value="regular">Regular (links vorn)</option><option value="goofy">Goofy (rechts vorn)</option></select></label>
+        <p class="hint">Grafik-Änderungen gelten nach dem Neuladen der Seite.</p>
+      </div>
+      <div id="tab-help" class="tab" hidden>
+        <table class="keys">
+          <tr><td>W / ↑</td><td>Anschieben · halten in der Rundung = Pumpen</td></tr>
+          <tr><td>S / ↓</td><td>Bremsen</td></tr>
+          <tr><td>A D / ← →</td><td>Lenken · in der Luft drehen · Gleichgewicht</td></tr>
+          <tr><td>Leertaste</td><td>Ollie (springen)</td></tr>
+          <tr><td>J / K / L</td><td>Kickflip / Heelflip / Pop Shove-it</td></tr>
+          <tr><td>U / I / O</td><td>360 Flip / Varial Kickflip / Hardflip</td></tr>
+          <tr><td>H / G (halten)</td><td>Indy Grab / Melon Grab</td></tr>
+          <tr><td>E (halten)</td><td>Manual, mit W/S ausbalancieren</td></tr>
+          <tr><td>C · M · R · Esc</td><td>Kamera · Musik · Neustart · Menü</td></tr>
+        </table>
+        <p class="hint">Auf Rails und Kanten: mit einem Ollie draufspringen, Brett längs = 50-50, quer = Boardslide. Mit A/D im Gleichgewicht bleiben. Tricks in einer Combo verbinden: Manual nach der Landung hält die Combo am Leben.</p>
+      </div>
+      <p class="hint"><a href="/">← Open World</a> · <a href="/fahrrad/">Fahrrad-Simulator</a> · <a href="/bike/">Mountainbike 3D</a> · <a href="/monster/">Monster Morph</a></p>
+    </div>
+  </div>
+
+  <!-- Ergebnis -->
+  <div id="result" class="screen dim" hidden>
+    <div class="card">
+      <h1>SESSION <span>VORBEI</span></h1>
+      <div class="big-score" id="resScore">0</div>
+      <p id="resText" class="sub"></p>
+      <button id="resAgain" class="big">⏱ Nochmal</button>
+      <button id="resMenu" class="ghost">Menü</button>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" hidden>
+    <div id="money">0 €</div>
+    <div id="top"><b id="score">0</b><span id="timer"></span><span id="rolls"></span></div>
+    <div id="combo"><div id="comboNames"></div><div id="comboVal"></div></div>
+    <div id="balance" hidden><i id="needle"></i></div>
+    <div id="toast"></div>
+    <div id="hint" class="kbd-only">Leertaste Ollie · J K L Flips · H Grab · E Manual · W anschieben · Esc Menü</div>
+  </div>
+
+  <!-- Touch -->
+  <div id="touch" hidden>
+    <div class="left"><button id="tLeft">◀</button><button id="tRight">▶</button></div>
+    <div class="top"><button id="tMenu">⏸</button><button id="tCam">📷</button><button id="tMusic">🎵</button></div>
+    <div class="right">
+      <div class="row"><button id="tFlip" data-flip="kickflip">KICK<br>FLIP</button><button id="tHeel" data-flip="heelflip">HEEL<br>FLIP</button><button id="tShove" data-flip="shove">SHOVE</button><button id="tTre" data-flip="treflip">360<br>FLIP</button></div>
+      <div class="row"><button id="tManual">MANUAL</button><button id="tGrab">GRAB</button><button id="tBrake">STOP</button></div>
+      <div class="row"><button id="tPush">PUSH</button><button id="tOllie">OLLIE</button></div>
+    </div>
+  </div>
+
+  <script type="module" src="/skate/skate.js"></script>
+</body>
+</html>
