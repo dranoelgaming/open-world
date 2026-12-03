@@ -7,6 +7,8 @@ import { createBikeGame } from '../server/bike.js';
 import { createBikeStore } from '../server/bikeStore.js';
 import { createMonsterGame } from '../server/monster.js';
 import { createMonsterStore } from '../server/monsterStore.js';
+import { createArenaGame } from '../server/arena.js';
+import { createArenaStore } from '../server/arenaStore.js';
 import { FILES, BABYLON_VERSION } from './static.gen.js';
 import { externalAssetUrl } from '../shared/assets.js';
 
@@ -70,12 +72,26 @@ export class MonsterRoom extends DurableObject {
   }
 }
 
+/** Blitzfeld: 3D-Online-Shooter (Räume, Bots, Bestenliste) in einem Objekt. */
+export class ArenaRoom extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.game = createArenaGame({ store: createArenaStore(sqlAdapter(ctx)), adminPassword: env.ADMIN_PASSWORD });
+  }
+  async fetch(request) {
+    if (request.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket erwartet', { status: 426 });
+    return acceptSocket(this.game);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/ws') return env.ROOM.get(env.ROOM.idFromName('main')).fetch(request);
     if (url.pathname === '/bike-ws') return env.BIKE.get(env.BIKE.idFromName('main')).fetch(request);
     if (url.pathname === '/monster-ws') return env.MONSTER.get(env.MONSTER.idFromName('main')).fetch(request);
+    if (url.pathname === '/arena-ws') return env.ARENA.get(env.ARENA.idFromName('main')).fetch(request);
+    if (url.pathname === '/arena') return Response.redirect(url.origin + '/arena/', 301);
     if (url.pathname === '/bike') return Response.redirect(url.origin + '/bike/', 301);
     if (url.pathname === '/monster') return Response.redirect(url.origin + '/monster/', 301);
     if (url.pathname === '/health') return new Response('ok');

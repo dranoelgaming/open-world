@@ -73,6 +73,33 @@ Im Menü Namen eingeben und **„Online-Rennen“** drücken:
 | Wischen, A/D (im Kampf) | dem schweren Schlag ausweichen |
 | ⏸, Esc, P | Pause (auch automatisch beim Verlassen des Tabs) |
 
+## 🔫 Blitzfeld (3D-Online-Shooter)
+
+Unter **`/arena/`** (lokal http://localhost:3000/arena/) läuft ein eigener 3D-Arena-Shooter für dich und deine Freunde:
+
+- **Mit Freunden spielen:** „Raum für Freunde erstellen“ gibt einen 4-stelligen Code. Mit „🔗 Einladen“ kopierst du den Link (`/arena/?raum=CODE`), und wer ihn öffnet, landet direkt in deinem Raum. „Schnelles Spiel“ sucht einen öffentlichen Raum
+- **Bis zu 8 pro Raum**, jeder gegen jeden: Wer zuerst 20 Gegner ausschaltet, gewinnt; sonst endet die Runde nach 5 Minuten. Danach gibt es 9 Sekunden Ergebnisse, dann startet die nächste Runde
+- **Bots:** Öffentliche Räume starten mit 3 Bots. Im privaten Raum kann der Gastgeber (👑) im Pausenmenü 0–7 Bots hinzufügen. Echte Spieler haben Vorrang
+- **Waffen:** Pulsgewehr (Dauerfeuer), Streuer (Schrot, stark auf kurze Distanz) und Langlauf (Zielfernrohr, Kopftreffer = sofort raus). Kopftreffer machen mehr Schaden
+- **Arena:** Mittelturm mit Treppen, zwei Häuser mit Brücken, Säulen, Kisten und Deckungsmauern. Auf Turm, Dächern und Gängen liegen Heilpakete (+50)
+- **Fair:** Der Server prüft Tempo, Sprunghöhe, Schussursprung, Feuerrate und Munition. Treffer rechnet er selbst nach und spult dabei die Positionen um die Verzögerung zurück. 1,5 s Spawnschutz
+- **Statistik:** Siege, Treffer und K/D werden dauerhaft gespeichert (SQLite: `data/arena.db` bzw. Durable Object `ArenaRoom`)
+- **Admin (`dranoelgaming`, mit Passwort):** `/kick Name`, `/ban Name`, `/unban Name`, `/bans`, `/say Text`, `/end` (Runde beenden)
+- Code: Regeln, Karte, Bewegung `shared/arena.js`, Server `server/arena.js`, Spiel `public/arena/`, Tests `test/arena.test.js` und `test/arenaServer.test.js`
+
+| Eingabe | Aktion |
+|---|---|
+| WASD | laufen |
+| Maus | zielen (Klick ins Bild sperrt die Maus) |
+| Linksklick / Rechtsklick | schießen / zielen bzw. Zielfernrohr |
+| Leertaste / Shift | springen / rennen |
+| R | nachladen |
+| 1, 2, 3, Mausrad, Q | Waffe wechseln |
+| Tab | Punktetafel |
+| Enter / Esc | Chat / Pause |
+
+Auf Handy und Tablet ziehst du links zum Laufen und rechts zum Zielen. Dazu gibt es Knöpfe für 🔥 Schießen, ⤒ Springen, ↻ Nachladen, ◎ Zoom und ⇄ Waffe.
+
 ## Steuerung (Open World)
 
 Nur Ich-Perspektive.

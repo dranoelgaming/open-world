@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#070b14">
+  <title>Blitzfeld</title>
+  <link rel="stylesheet" href="/arena/style.css">
+  <script src="/lib/babylonjs/babylon.js"></script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" hidden>
+    <div id="cross"><i class="u"></i><i class="d"></i><i class="l"></i><i class="r"></i><b></b></div>
+    <div id="hitmark"></div>
+    <div id="scope" hidden></div>
+    <div id="vignette"></div>
+    <div id="dmgDirs"></div>
+
+    <div id="top">
+      <div id="timer">5:00</div>
+      <div id="lead"></div>
+    </div>
+    <div id="roomBadge"><span id="roomCode">----</span><button id="inviteBtn" class="mini">🔗 Einladen</button></div>
+    <div id="feed"></div>
+    <div id="center"></div>
+
+    <div id="hpBox"><div id="hpBar"><i></i></div><b id="hpNum">100</b></div>
+    <div id="weaponBox">
+      <div id="slots"></div>
+      <div id="ammo"><b id="ammoNum">30</b><small id="ammoMax">/ 30</small></div>
+      <div id="wName">Pulsgewehr</div>
+      <div id="reloadHint" hidden>NACHLADEN</div>
+    </div>
+
+    <div id="chatBox"><div id="chatLog"></div><input id="chatIn" maxlength="200" placeholder="Nachricht … (Enter)" hidden autocomplete="off"></div>
+    <div id="netInfo"></div>
+
+    <!-- Touch -->
+    <div id="touch" hidden>
+      <div id="stick"><i></i></div>
+      <button id="tFire">🔥</button>
+      <button id="tJump">⤒</button>
+      <button id="tReload">↻</button>
+      <button id="tZoom">◎</button>
+      <button id="tSwap">⇄</button>
+      <div id="tTop"><button id="tMenu">⏸</button><button id="tBoard">🏆</button><button id="tChat">💬</button></div>
+    </div>
+  </div>
+
+  <!-- Tod -->
+  <div id="dead" hidden><div><h2 id="deadBy">Ausgeschaltet</h2><p id="deadIn">Zurück in 3 …</p></div></div>
+
+  <!-- Punktetafel -->
+  <div id="board" class="overlay" hidden><div class="panel"><h2>Punkte <small id="boardInfo"></small></h2><table id="boardTable"></table></div></div>
+
+  <!-- Rundenende -->
+  <div id="results" class="overlay" hidden><div class="panel">
+    <h2 id="resTitle">Runde vorbei</h2>
+    <table id="resTable"></table>
+    <p class="hint" id="resNext"></p>
+  </div></div>
+
+  <!-- Hauptmenü -->
+  <div id="menu" class="screen">
+    <div class="card">
+      <h1>BLITZ<span>FELD</span></h1>
+      <p class="sub">3D-Arena-Shooter – online mit Freunden</p>
+      <label>Name <input id="name" maxlength="16" autocomplete="off" placeholder="z. B. Leo_99"></label>
+      <label id="pwRow" hidden>Passwort <input id="pw" type="password"></label>
+      <div class="row"><span>Farbe</span><div id="colors"></div></div>
+
+      <div id="inviteRow" hidden><button id="joinInvite" class="big">▶ Raum <b id="inviteCode"></b> beitreten</button></div>
+      <button id="quick" class="big">⚡ Schnelles Spiel</button>
+      <button id="create" class="big alt">👥 Raum für Freunde erstellen</button>
+      <div class="row join"><input id="code" maxlength="4" placeholder="CODE" autocomplete="off"><button id="joinCode" class="ghost">Beitreten</button></div>
+      <p id="err" class="err"></p>
+
+      <details>
+        <summary>Einstellungen</summary>
+        <label>Maus-Empfindlichkeit <input id="sens" type="range" min="0.2" max="3" step="0.05"></label>
+        <label>Sichtfeld <input id="fov" type="range" min="65" max="100" step="1"></label>
+        <label>Grafik
+          <select id="quality"><option value="high">Hoch</option><option value="medium">Mittel</option><option value="low">Niedrig</option></select>
+        </label>
+        <label>Lautstärke <input id="vol" type="range" min="0" max="1" step="0.05"></label>
+      </details>
+
+      <div id="myStats" class="stats"></div>
+      <details id="boardWrap"><summary>Bestenliste</summary><table id="best"></table></details>
+      <p class="hint kbd-only">WASD laufen · Maus zielen · Klick schießen · Rechtsklick zielen/Zoom · Leertaste springen · Shift rennen · R nachladen · 1/2/3 oder Mausrad Waffe · Tab Punkte · Enter Chat · Esc Menü</p>
+      <p class="hint touch-only">Links ziehen = laufen · rechts ziehen = zielen · 🔥 schießen · ⤒ springen · ↻ nachladen · ◎ zoomen · ⇄ Waffe</p>
+      <p class="hint"><a href="/">← Open World</a> · <a href="/bike/">Mountainbike 3D</a> · <a href="/monster/">Monster Morph</a></p>
+    </div>
+  </div>
+
+  <!-- Pause -->
+  <div id="pause" class="screen dim" hidden>
+    <div class="card">
+      <h2>Pause</h2>
+      <p class="sub">Das Spiel läuft online weiter.</p>
+      <button id="resume" class="big">▶ Weiter</button>
+      <div class="roomCard">
+        <div>Raum <b id="pCode">----</b> <small id="pPriv"></small></div>
+        <button id="pInvite" class="ghost">🔗 Einladungs-Link kopieren</button>
+        <div id="botRow" class="row"><span>Bots</span><div><button id="botMinus" class="ghost">−</button> <b id="botNum">0</b> <button id="botPlus" class="ghost">+</button></div></div>
+        <div id="pPlayers"></div>
+      </div>
+      <label>Maus-Empfindlichkeit <input id="sens2" type="range" min="0.2" max="3" step="0.05"></label>
+      <button id="leave" class="ghost">Raum verlassen</button>
+    </div>
+  </div>
+
+  <div id="toast" hidden></div>
+  <div id="loading">Lade …</div>
+  <script type="module" src="/arena/arena.js"></script>
+</body>
+</html>

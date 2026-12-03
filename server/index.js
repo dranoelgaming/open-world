@@ -6,10 +6,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { ADMIN_NAME } from '../shared/world.js';
-import { openDb, openBikeDb, openMonsterDb } from './db.js';
+import { openDb, openBikeDb, openMonsterDb, openArenaDb } from './db.js';
 import { createGame } from './game.js';
 import { createBikeGame } from './bike.js';
 import { createMonsterGame } from './monster.js';
+import { createArenaGame } from './arena.js';
 import { externalAssetUrl } from '../shared/assets.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -18,6 +19,7 @@ const dataDir = process.env.DATA_DIR || path.join(root, 'data');
 const store = openDb(dataDir);
 const bikeStore = openBikeDb(dataDir);
 const monsterStore = openMonsterDb(dataDir);
+const arenaStore = openArenaDb(dataDir);
 
 let adminPassword = process.env.ADMIN_PASSWORD;
 if (!adminPassword) {
@@ -27,6 +29,7 @@ if (!adminPassword) {
 const game = createGame({ store, adminPassword });
 const bike = createBikeGame({ store: bikeStore, adminPassword });
 const monster = createMonsterGame({ store: monsterStore, adminPassword, fast: process.env.MM_FAST === '1' });
+const arena = createArenaGame({ store: arenaStore, adminPassword, fast: process.env.AR_FAST === '1' });
 
 const app = express();
 app.get('/health', (_req, res) => res.send('ok'));
@@ -53,11 +56,11 @@ app.get(/^\/ext\/(.+)$/, async (req, res) => {
 });
 
 const server = http.createServer(app);
-// /bike-ws -> Mountainbike 3D, /monster-ws -> Monster Morph, alles andere -> Open World
+// /bike-ws -> Mountainbike 3D, /monster-ws -> Monster Morph, /arena-ws -> Blitzfeld, alles andere -> Open World
 const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
 server.on('upgrade', (req, socket, head) => {
   const p = new URL(req.url, 'http://x').pathname;
-  const target = p === '/bike-ws' ? bike : p === '/monster-ws' ? monster : game;
+  const target = p === '/bike-ws' ? bike : p === '/monster-ws' ? monster : p === '/arena-ws' ? arena : game;
   wss.handleUpgrade(req, socket, head, (ws) => {
     const c = target.connect({
       send: (s) => ws.readyState === 1 && ws.send(s),
@@ -68,7 +71,7 @@ server.on('upgrade', (req, socket, head) => {
   });
 });
 
-function shutdown() { game.stop(); bike.stop(); monster.stop(); store.close(); bikeStore.close(); monsterStore.close(); process.exit(0); }
+function shutdown() { game.stop(); bike.stop(); monster.stop(); arena.stop(); store.close(); bikeStore.close(); monsterStore.close(); arenaStore.close(); process.exit(0); }
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 
