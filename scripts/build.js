@@ -18,6 +18,7 @@ files['/bike/'] = files['/bike/index.html'];
 files['/monster/'] = files['/monster/index.html'];
 files['/fahrrad/'] = files['/fahrrad/index.html'];
 files['/skate/'] = files['/skate/index.html'];
+files['/achterbahn/'] = files['/achterbahn/index.html'];
 const babylonVersion = JSON.parse(fs.readFileSync('node_modules/babylonjs/package.json', 'utf8')).version;
 fs.writeFileSync('worker/static.gen.js', `// Automatisch erzeugt von scripts/build.js – nicht von Hand ändern.
 export const BABYLON_VERSION = ${JSON.stringify(babylonVersion)};

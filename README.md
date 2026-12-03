@@ -55,6 +55,25 @@ Im Menü unten auf **„👑 Admin-Login“** tippen (oder **F2** drücken).
 - **Admin-Spaß im Skate-Simulator:** 🚀 Raketen-Board (W), 🛸 Hoverboard (Leertaste in der Luft halten), ✨ Punkte ×10, 🦖 Riesen-Skater, 🐭 Mini-Skater, 🛹 Riesen-Board, 🌈 Regenbogen-Spur, 🐌 Zeitlupe, 🎉 Konfetti, 💸 Geldregen, 🎆 Feuerwerk, 🌀 Super-Drehen, ♾️ Endlos-Session, 🎨 Zufalls-Look, 🎉 Party-Modus
 - Hinweis: Beide Spiele speichern im Browser. Der Code schützt das Admin-Menü, aber wer sich auskennt, kann seinen eigenen Spielstand im Browser trotzdem ändern
 
+## 🎢 Achterbahn-Simulator
+
+Unter **`/achterbahn/`** (lokal http://localhost:3000/achterbahn/) baut man eine eigene Achterbahn und fährt danach selbst mit:
+
+- **Bauen:** Teil anklicken, dann wird es an die Bahn angehängt. Mit der Maus über einem Teil zeigt eine grüne Vorschau, wo es hinkommt. Es gibt Gerade, Kurven (90° und 45°), Kettenlift, Anstieg, Abfahrt, Airtime-Hügel, Bremse, Steilabfahrt, Spiralen, Looping, Schraube und Booster. Teile, die in den Boden, aus dem Bauplatz, über 75 m oder in andere Schienen gehen würden, lassen sich nicht bauen. Oben steht immer gleich, ob der Zug ins Ziel kommt und wie aufregend die Bahn ungefähr ist
+- **Echte Physik:** Der Zug hat keinen Motor. Nur Kettenlift und Booster geben Schwung, sonst rollt er nur mit Schwerkraft, Reibung und Luftwiderstand. Wer vor einem Hügel oder Looping zu wenig Höhe hat, bleibt stecken. Kurven werden automatisch passend zum Tempo geneigt, Loopings haben Tropfenform, Kurven haben Übergangsbögen
+- **Mitfahren:** drei Kameras (vorne sitzen, hinterher, Zuschauer), Tempo- und g-Anzeige, Fahrtwind und Ketten-Klackern, Fahrgäste reißen bei Airtime die Arme hoch
+- **Bewertung:** Aufregung, Intensität und Übelkeit aus Tempo, Höhe, Airtime, Überschlägen und g-Kräften. Zu heftige Kräfte (über 5,5 g, unter −1,6 g oder zu viel Seitenkraft) halbieren die Aufregung. Mit Geld schaltet man neue Bauteile frei, dazu gibt es 11 Ziele mit Belohnung und 3 Vorlagen (Familienbahn, Looping-Blitz, Hyper-Coaster)
+- **Admin** (wie in den anderen Simulatoren, F2/F4): Geld, alle Bauteile, Mondschwerkraft, Raketen-Zug, nie stecken bleiben, Zeitlupe/Turbo, Regenbogen-Zug, Nachtfahrt mit leuchtenden Schienen, Riesenköpfe, Konfetti, Feuerwerk, Party-Modus. Geheimcodes: `rakete`, `mond`, `nacht`, `regenbogen`, `riesenkopf`, `zeitlupe`, `turbo`, `geld`, `konfetti`, `feuerwerk`
+- Strecke, Physik und Bewertung stehen in `shared/coaster.js` (Tests: `test/coaster.test.js`), Grafik und Spielablauf in `public/achterbahn/achterbahn.js`. Der Spielstand liegt im Browser (localStorage)
+
+| Taste | Aktion |
+|---|---|
+| Maus ziehen / Rad | Kamera drehen / zoomen (rechte Maustaste: schieben) |
+| ⌫ oder Z | Letztes Teil entfernen |
+| Enter | Probefahrt |
+| C | Kamera beim Fahren wechseln |
+| Esc | Fahrt abbrechen / Menü |
+
 ## 🛹 Skate-Simulator
 
 Unter **`/skate/`** (lokal http://localhost:3000/skate/) läuft ein Skate-Simulator für eine Person:

@@ -95,6 +95,7 @@ export default {
     if (url.pathname === '/monster') return Response.redirect(url.origin + '/monster/', 301);
     if (url.pathname === '/fahrrad') return Response.redirect(url.origin + '/fahrrad/', 301);
     if (url.pathname === '/skate') return Response.redirect(url.origin + '/skate/', 301);
+    if (url.pathname === '/achterbahn') return Response.redirect(url.origin + '/achterbahn/', 301);
     if (url.pathname === '/health') return new Response('ok');
     if (url.pathname === '/api/admin' && request.method === 'POST') return env.ADMIN.get(env.ADMIN.idFromName('main')).fetch(request);
     if (CDN[url.pathname]) {

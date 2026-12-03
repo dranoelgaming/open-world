@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1a1a22">
+  <title>Achterbahn-Simulator</title>
+  <link rel="stylesheet" href="/achterbahn/style.css">
+  <script src="/lib/babylonjs/babylon.js"></script>
+  <script src="/lib/babylonjs-materials/babylonjs.materials.min.js"></script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- Menü -->
+  <div id="menu" class="screen">
+    <div class="card">
+      <h1>🎢 ACHTERBAHN-<span>SIMULATOR</span></h1>
+      <p class="sub">Bau deine eigene Achterbahn und fahr selbst mit!</p>
+      <div class="stats">
+        <div><small>Geld</small><b id="mMoney">0 €</b></div>
+        <div><small>Beste Aufregung</small><b id="mBest">0</b></div>
+        <div><small>Ziele</small><b id="mGoals">0/0</b></div>
+      </div>
+      <button id="build" class="big">🛠 Bauen</button>
+      <button id="ride" class="big alt">🎢 Mitfahren</button>
+      <div class="tabs">
+        <button data-tab="goals" class="ghost sel">🎯 Ziele</button>
+        <button data-tab="tpl" class="ghost">📋 Vorlagen</button>
+        <button data-tab="settings" class="ghost">⚙️</button>
+        <button data-tab="help" class="ghost">❓ Hilfe</button>
+      </div>
+      <div id="tab-goals" class="tab"><div id="goals" class="list"></div></div>
+      <div id="tab-tpl" class="tab" hidden>
+        <p class="hint">Eine fertige Bahn laden. Deine jetzige Bahn wird dabei ersetzt. Ziele zählen erst, wenn du die Vorlage selbst veränderst.</p>
+        <div id="tpls" class="list"></div>
+      </div>
+      <div id="tab-settings" class="tab" hidden>
+        <label>Grafik <select id="quality"><option value="high">Hoch</option><option value="medium">Mittel</option><option value="low">Niedrig</option></select></label>
+        <label>Ton <select id="sound"><option value="on">An</option><option value="off">Aus</option></select></label>
+        <label>Zugfarbe <input id="color" type="color"></label>
+        <p class="hint">Grafik-Änderungen gelten nach dem Neuladen der Seite.</p>
+      </div>
+      <div id="tab-help" class="tab" hidden>
+        <table class="keys">
+          <tr><td>Bauen</td><td>Teil anklicken = an die Bahn anbauen. Mit der Maus drüberfahren zeigt eine Vorschau.</td></tr>
+          <tr><td>Kamera</td><td>Ziehen = drehen · Mausrad = zoomen · rechte Maustaste = schieben</td></tr>
+          <tr><td>⌫ / Z</td><td>Letztes Teil weg</td></tr>
+          <tr><td>Enter</td><td>Probefahrt starten</td></tr>
+          <tr><td>C</td><td>Kamera beim Fahren (Vorne sitzen, Hinterher, Zuschauer)</td></tr>
+          <tr><td>Esc</td><td>Fahrt abbrechen / Menü</td></tr>
+        </table>
+        <p class="hint">Physik: Der Zug hat keinen Motor! Nur der ⛓️ Kettenlift und der ⚡ Booster geben Schwung. Was hochgeht, braucht vorher genug Tempo. Für einen Looping braucht man ungefähr 60 km/h, also vorher etwa 20 m runterfahren. Zu enge Kurven oder Kuppen bei hohem Tempo sind „zu heftig“, dann gibt es weniger Punkte.</p>
+      </div>
+      <p class="hint"><a href="/">← Open World</a> · <a href="/skate/">Skate-Simulator</a> · <a href="/fahrrad/">Fahrrad-Simulator</a> · <a href="/bike/">Mountainbike 3D</a> · <a href="/monster/">Monster Morph</a></p>
+    </div>
+  </div>
+
+  <!-- Ergebnis -->
+  <div id="result" class="screen dim" hidden>
+    <div class="card">
+      <h1 id="resTitle">FAHRT <span>BEENDET</span></h1>
+      <p id="resText" class="sub"></p>
+      <div id="resBars"></div>
+      <div id="resStats" class="grid"></div>
+      <div id="resMoney" class="big-score"></div>
+      <div id="resGoals" class="list"></div>
+      <button id="resAgain" class="big alt">🎢 Nochmal fahren</button>
+      <button id="resBuild" class="big">🛠 Weiterbauen</button>
+    </div>
+  </div>
+
+  <!-- Bauen -->
+  <div id="buildUi" hidden>
+    <div id="bTop">
+      <div id="money">0 €</div>
+      <div id="bInfo"></div>
+    </div>
+    <div id="bCheck"></div>
+    <div id="palette"></div>
+    <div id="bBar">
+      <button id="bMenu" class="ghost" title="Menü (Esc)">☰</button>
+      <button id="bUndo" class="ghost" title="Letztes Teil weg (⌫)">↩️</button>
+      <button id="bClear" class="ghost" title="Alles löschen">🗑️</button>
+      <button id="bFocus" class="ghost" title="Kamera zum Ende">🎯</button>
+      <button id="bRide" class="alt">▶️ Probefahrt</button>
+    </div>
+  </div>
+
+  <!-- Fahren -->
+  <div id="rideUi" hidden>
+    <div id="speed"><b id="kmh">0</b><small>km/h</small></div>
+    <div id="gmeter"><div id="gbar"><i id="gfill"></i><i class="one"></i></div><b id="gval">1.0 g</b></div>
+    <div id="rInfo"></div>
+    <div id="rBtns"><button id="rCam" class="ghost">📷</button><button id="rStop" class="ghost">✖</button></div>
+    <div id="hint" class="kbd-only">C Kamera · Esc abbrechen</div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script type="module" src="/achterbahn/achterbahn.js"></script>
+</body>
+</html>
