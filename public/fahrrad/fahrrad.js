@@ -28,6 +28,8 @@ const setting = (k, d) => { try { return localStorage.getItem('fs_' + k) || d; }
 const setSetting = (k, v) => { try { localStorage.setItem('fs_' + k, v); } catch {} };
 const QUAL = setting('quality', isTouch ? 'low' : 'medium');
 let daytime = setting('daytime', 'noon');
+let weather = setting('weather', 'clear'); // clear | cloudy | rain
+let look = setting('look', 'real');        // real (Film-Look) | bunt
 let shiftMode = setting('shift', 'auto');
 let trafficCount = Number(setting('traffic', '16'));
 
@@ -75,12 +77,18 @@ let nightOn = false;
 const lampMat = new B.StandardMaterial('lampGlow', scene);
 lampMat.diffuseColor = new C3(0.35, 0.36, 0.38); lampMat.specularColor = new C3(0.2, 0.2, 0.2);
 function applyDaytime() {
-  const d = nightOn ? DAY.night : DAY[daytime] || DAY.evening;
+  const d0 = nightOn ? DAY.night : DAY[daytime] || DAY.evening;
+  // Wolken/Regen: Sonne schwach, Himmel und Nebel grau
+  const wet = weather === 'rain' ? 1 : weather === 'cloudy' ? 0.6 : 0;
+  const grey = (c, k) => c.map((x) => lerp(x, (c[0] + c[1] + c[2]) / 3 * 0.82, k));
+  const d = { ...d0, int: d0.int * (1 - wet * 0.8), hemi: d0.hemi * (1 + wet * 0.25), sky: grey(d0.sky, wet), fog: grey(d0.fog, wet * 0.9) };
   sun.direction = new V3(...d.dir).normalize();
   sun.diffuse = new C3(...d.sun); sun.intensity = d.int;
   hemi.intensity = d.hemi; hemi.diffuse = new C3(...d.sky);
+  scene.fogDensity = 0.0016 + wet * 0.0038;
+  sky.turbidity = 6 + wet * 14; sky.rayleigh = 2.2 - wet * 1.7; sky.mieCoefficient = 0.006 + wet * 0.03;
   sky.sunPosition = nightOn ? new V3(0, -60, 500) : sun.direction.scale(-500);
-  sky.luminance = nightOn ? 0.05 : 1;
+  sky.luminance = nightOn ? 0.05 : 0.9 - wet * 0.5;
   lampMat.emissiveColor = nightOn ? new C3(1, 0.85, 0.45) : C3.Black();
   sky.inclination = 0;
   scene.fogColor = new C3(...d.fog);
@@ -524,6 +532,10 @@ function collideCircles(x, z, r) {
 const bikeRoot = new B.TransformNode('bikeRoot', scene);
 const bikeBody = new B.TransformNode('bikeBody', scene); // Kurvenlage + Sturz
 bikeBody.parent = bikeRoot;
+// Fahrer hängt an eigenen Knoten: normal fest am Rad, beim Sturz fliegt er als „Puppe“ davon
+const rag = new B.TransformNode('ragdoll', scene);      // Drehpunkt an der Hüfte
+const ragInner = new B.TransformNode('ragInner', scene); ragInner.parent = rag;
+rag.parent = bikeBody;
 let bikeParts = [];
 const frameMat = pbr('frame', '#2f6f4f', 0.35, 0.4);
 frameMat.clearCoat.isEnabled = true; frameMat.clearCoat.intensity = 0.6;
@@ -672,19 +684,20 @@ function buildBike(id) {
   const torsoLen = 0.56;
   const shoulder = hip.add(new V3(0, Math.cos(lean) * torsoLen, Math.sin(lean) * torsoLen));
   const limbs = {};
-  const mk = (name, d, mat) => { const m = B.MeshBuilder.CreateCylinder(name, { height: 1, diameter: d, tessellation: 10 }, scene); m.material = mat; m.parent = bikeBody; bikeParts.push(m); caster(m); return m; };
+  attachRag(hip);
+  const mk = (name, d, mat) => { const m = B.MeshBuilder.CreateCylinder(name, { height: 1, diameter: d, tessellation: 10 }, scene); m.material = mat; m.parent = ragInner; bikeParts.push(m); caster(m); return m; };
   limbs.torso = mk('torso', 0.3, shirtMat); limbs.torso.scaling.x = 1.15;
   placeTube(limbs.torso, hip, shoulder);
   const neck = shoulder.add(new V3(0, 0.12, 0.03));
   const headM = B.MeshBuilder.CreateSphere('head', { diameter: 0.21, segments: 12 }, scene);
-  headM.material = skinMat; headM.parent = bikeBody; headM.position.copyFrom(neck.add(new V3(0, 0.08, 0.04))); bikeParts.push(headM); caster(headM);
+  headM.material = skinMat; headM.parent = ragInner; headM.position.copyFrom(neck.add(new V3(0, 0.08, 0.04))); bikeParts.push(headM); caster(headM);
   const helmet = B.MeshBuilder.CreateSphere('helmet', { diameter: 0.25, segments: 12, slice: 0.55 }, scene);
   helmet.material = helmetMat; helmet.parent = headM; helmet.position.y = 0.02; helmet.scaling.z = 1.2; bikeParts.push(helmet);
   const hips = mk('pelvis', 0.27, pantsMat); placeTube(hips, hip.add(new V3(-0.12, 0, 0)), hip.add(new V3(0.12, 0, 0)));
   for (const s of ['L', 'R']) {
     limbs['thigh' + s] = mk('thigh', 0.14, pantsMat);
     limbs['shin' + s] = mk('shin', 0.11, pantsMat);
-    limbs['foot' + s] = (() => { const f = B.MeshBuilder.CreateBox('foot', { width: 0.09, height: 0.07, depth: 0.24 }, scene); f.material = shoeMat; f.parent = bikeBody; bikeParts.push(f); return f; })();
+    limbs['foot' + s] = (() => { const f = B.MeshBuilder.CreateBox('foot', { width: 0.09, height: 0.07, depth: 0.24 }, scene); f.material = shoeMat; f.parent = ragInner; bikeParts.push(f); return f; })();
     limbs['upper' + s] = mk('upperArm', 0.09, shirtMat);
     limbs['fore' + s] = mk('foreArm', 0.075, skinMat);
   }
@@ -1141,12 +1154,14 @@ function respawn(crash) {
   player.alt = 0; player.altV = 0;
   player.rider = { ...player.rider, speed: 0, cadence: 0 };
   player.steer = 0; player.lean = 0; player.crashed = 0; player.fall = 0;
+  attachRag();
   if (!crash) toast('Zurück auf der Straße', 'info');
 }
 function crash(reason) {
   if (player.crashed) return;
   if (cheat.god) { player.rider.speed = 0; if (reason.includes('Wasser')) respawn(false); return; }
-  player.crashed = 2.2; player.fallDir = player.steer >= 0 ? 1 : -1;
+  player.crashed = 3.4; player.fallDir = player.steer >= 0 ? 1 : -1;
+  startRagdoll(Math.abs(player.rider.speed));
   audio.crash();
   if (navigator.vibrate) navigator.vibrate(120);
   let extra = '';
@@ -1281,7 +1296,7 @@ const camPos = new V3(player.x, 3, player.z - 6), camLook = new V3();
 let shake = 0;
 function updateCamera(dt) {
   const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
-  const p = bikeRoot.position;
+  const p = rd.on ? V3.Lerp(bikeRoot.position, rag.position.subtract(new V3(0, 0.9, 0)), 0.5) : bikeRoot.position;
   const v = player.rider.speed;
   let want, look;
   if (camMode === 2) {
@@ -1302,7 +1317,7 @@ function updateCamera(dt) {
     look = new V3(p.x, p.y + 0.8, p.z);
   } else {
     const S = bikeRoot.scaling.x; // Admin: Riesen-/Mini-Rad
-    const back = (camMode === 1 ? 8.5 + v * 0.15 : 3.6 + v * 0.06) * Math.max(0.6, S) + Math.min(v, 45) * (cheat.rocket ? 0.05 : 0), up = (camMode === 1 ? 3.6 : 1.75) * Math.max(0.5, S);
+    const back = (rd.on ? 3.5 : 0) + (camMode === 1 ? 8.5 + v * 0.15 : 3.6 + v * 0.06) * Math.max(0.6, S) + Math.min(v, 45) * (cheat.rocket ? 0.05 : 0), up = (camMode === 1 ? 3.6 : 1.75) * Math.max(0.5, S);
     want = new V3(p.x - fx * back, p.y + up, p.z - fz * back);
     const gy = groundY(want.x, want.z) + 0.6;
     if (want.y < gy) want.y = gy;
@@ -1412,7 +1427,7 @@ function toggleMap(force) {
 // Ton (WebAudio, synthetisch)
 // =====================================================================
 const audio = (() => {
-  let ac = null, master, wind, windGain, tireGain, brakeOsc, brakeGain, engGain, engOsc, noiseBuf;
+  let ac = null, master, wind, windGain, tireGain, rainGain, brakeOsc, brakeGain, engGain, engOsc, noiseBuf;
   let tickPhase = 0, pedalPhase = 0;
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
@@ -1429,6 +1444,7 @@ const audio = (() => {
     };
     ({ g: windGain, f: wind } = loopNoise('bandpass', 500, 0.6));
     ({ g: tireGain } = loopNoise('lowpass', 900, 0.8));
+    ({ g: rainGain } = loopNoise('highpass', 2200, 0.3));
     brakeOsc = ac.createOscillator(); brakeOsc.type = 'triangle'; brakeOsc.frequency.value = 2900;
     brakeGain = ac.createGain(); brakeGain.gain.value = 0; brakeOsc.connect(brakeGain); brakeGain.connect(master); brakeOsc.start();
     engOsc = ac.createOscillator(); engOsc.type = 'sawtooth'; engOsc.frequency.value = 52;
@@ -1453,12 +1469,13 @@ const audio = (() => {
   return {
     init,
     update(dt, v, pedaling, braking, offroad, carDist) {
-      if (!ac || paused) { if (ac) { windGain.gain.value = 0; tireGain.gain.value = 0; brakeGain.gain.value = 0; engGain.gain.value = 0; } return; }
+      if (!ac || paused) { if (ac) { windGain.gain.value = 0; tireGain.gain.value = 0; rainGain.gain.value = 0; brakeGain.gain.value = 0; engGain.gain.value = 0; } return; }
       const sp = Math.abs(v);
       windGain.gain.setTargetAtTime(Math.min(0.22, (sp / 14) ** 2 * 0.22), ac.currentTime, 0.1);
       wind.frequency.setTargetAtTime(350 + sp * 40, ac.currentTime, 0.2);
       tireGain.gain.setTargetAtTime(Math.min(offroad ? 0.25 : 0.05, sp * (offroad ? 0.03 : 0.006)), ac.currentTime, 0.1);
       brakeGain.gain.setTargetAtTime(braking && sp > 3 ? Math.min(0.03, sp * 0.003) : 0, ac.currentTime, 0.04);
+      rainGain.gain.setTargetAtTime(weather === 'rain' ? 0.1 : 0, ac.currentTime, 0.5);
       engGain.gain.setTargetAtTime(carDist < 40 ? 0.09 * (1 - carDist / 40) : 0, ac.currentTime, 0.2);
       // Freilauf-Ratschen beim Rollen
       if (!pedaling && sp > 0.6) {
@@ -1530,6 +1547,9 @@ for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => {
 };
 $('quality').value = QUAL; $('daytime').value = daytime; $('shift').value = shiftMode; $('traffic').value = String(trafficCount);
 $('quality').onchange = () => { setSetting('quality', $('quality').value); if (confirm('Für die neue Grafik-Stufe muss die Seite neu laden. Jetzt neu laden?')) location.reload(); };
+$('weather').value = weather; $('look').value = look;
+$('weather').onchange = () => { weather = $('weather').value; setSetting('weather', weather); applyWeather(); };
+$('look').onchange = () => { look = $('look').value; setSetting('look', look); applyLook(); };
 $('daytime').onchange = () => { daytime = $('daytime').value; setSetting('daytime', daytime); applyDaytime(); };
 $('shift').onchange = () => { shiftMode = $('shift').value; setSetting('shift', shiftMode); };
 $('traffic').onchange = () => { trafficCount = Number($('traffic').value); setSetting('traffic', trafficCount); spawnCars(trafficCount); };
@@ -1544,6 +1564,228 @@ function setPaused(p) {
 $('play').onclick = () => { audio.init(); started = true; setPaused(false); if (save.km < 0.05 && !save.jobs) toast('Los geht\'s! 🚲', 'info', isTouch ? 'TRETEN halten, mit ◀ ▶ lenken' : 'W = treten, A/D = lenken'); };
 
 // =====================================================================
+// Realismus: Sturz-Puppe, Wetter & Regen, Film-Look, Fußgänger
+// =====================================================================
+// ---------- Sturz: Fahrer fliegt vom Rad, überschlägt sich und bleibt liegen ----------
+const rd = { on: false, vel: new V3(), ang: new V3(), t: 0, calm: 0 };
+const _sc = new V3(), _rq = new Q4(), _rp = new V3();
+function attachRag(hip = rig?.hip) {
+  rd.on = false;
+  rag.parent = bikeBody; rag.rotationQuaternion = Q4.Identity(); rag.scaling.setAll(1);
+  if (hip) { rag.position.copyFrom(hip); ragInner.position.copyFrom(hip.negate()); }
+}
+function startRagdoll(v) {
+  if (!rig || rd.on) return;
+  rag.computeWorldMatrix(true);
+  rag.getWorldMatrix().decompose(_sc, _rq, _rp);
+  rag.parent = null; rag.position.copyFrom(_rp); rag.rotationQuaternion = _rq.clone(); rag.scaling.copyFrom(_sc);
+  const h = player.heading, fx = Math.sin(h), fz = Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h);
+  const side = (player.fallDir || 1) * (0.4 + Math.random() * 0.6);
+  rd.vel.set(fx * v * 0.7 + rx * side, Math.min(5.5, 1.0 + v * 0.32), fz * v * 0.85 + rz * side);
+  // Überschlag nach vorn (um die Querachse) und etwas zur Seite
+  const flip = Math.min(9, 1.5 + v * 0.7);
+  rd.ang.set(rx * flip + fx * side * 2, (Math.random() - 0.5) * 3, rz * flip + fz * side * 2);
+  rd.t = 0; rd.calm = 0; rd.on = true;
+}
+const _up = new V3(), _dq = new Q4(), _axis = new V3(), _m4 = new M4();
+function updateRagdoll(dt) {
+  if (!dt) return;
+  rd.t += dt;
+  const p = rag.position, q = rag.rotationQuaternion;
+  rd.vel.y -= 9.81 * dt;
+  p.addInPlace(rd.vel.scale(dt));
+  const w = rd.ang.length();
+  if (w > 1e-4) { _axis.copyFrom(rd.ang).scaleInPlace(1 / w); Q4.RotationAxisToRef(_axis, w * dt, _dq); _dq.multiplyToRef(q, q); q.normalize(); }
+  // Hauswände
+  const hb = collideBuildings(world, p.x, p.z, 0.3);
+  if (hb.hit) { p.x = hb.x; p.z = hb.z; rd.vel.x *= -0.25; rd.vel.z *= -0.25; rd.ang.scaleInPlace(0.6); audio.thump(0.5); }
+  // Boden: Kopf, Hüfte und Füße dürfen nicht im Boden stecken
+  q.toRotationMatrix(_m4); V3.TransformNormalToRef(V3.Up(), _m4, _up);
+  const g = groundY(p.x, p.z) + 0.13;
+  const low = Math.min(p.y, p.y + _up.y * 0.75, p.y - _up.y * 0.85);
+  if (low < g) {
+    p.y += g - low;
+    if (rd.vel.y < 0) { if (rd.vel.y < -3) audio.thump(Math.min(1, -rd.vel.y / 8)); rd.vel.y *= -0.22; }
+    const fr = Math.exp(-dt * 3.5);
+    rd.vel.x *= fr; rd.vel.z *= fr;
+    rd.ang.scaleInPlace(Math.exp(-dt * 5));
+    // langsam flach hinlegen (Bauch oder Rücken, je nachdem was näher ist)
+    const yaw = Math.atan2(_up.x, _up.z);
+    let best = null, bd = -1;
+    for (const [y2, p2] of [[yaw, Math.PI / 2], [yaw, -Math.PI / 2], [yaw + Math.PI, Math.PI / 2], [yaw + Math.PI, -Math.PI / 2]]) {
+      const c = Q4.RotationYawPitchRoll(y2, p2, 0), d = Math.abs(Q4.Dot(c, q));
+      if (d > bd) { bd = d; best = c; }
+    }
+    const slow = Math.hypot(rd.vel.x, rd.vel.z) < 2.5 ? 1 : 0.3;
+    Q4.SlerpToRef(q, best, 1 - Math.exp(-dt * 3 * slow), q);
+    rd.calm = Math.min(1, rd.calm + dt * (slow > 0.5 ? 1.2 : 0.3));
+  }
+}
+/** Arme und Beine: in der Luft zappeln, am Boden locker ausgestreckt. */
+function flailRider(t, calm) {
+  const L = rig.limbs, wv = 1 - calm;
+  for (const [s, sign] of [['R', 1], ['L', -1]]) {
+    _hipS.set(sign * 0.1, rig.hip.y, rig.hip.z);
+    const sw = Math.sin(t * 11 + sign * 1.7) * 0.6 * wv;
+    _foot.set(sign * (0.15 + 0.12 * calm), rig.hip.y - 0.86 * Math.cos(sw), rig.hip.z + 0.86 * Math.sin(sw) + 0.08);
+    ik2(_hipS, _foot, 0.45, 0.46, 1, _knee); _knee.x = sign * (0.13 + 0.1 * calm);
+    placeTube(L['thigh' + s], _hipS, _knee);
+    placeTube(L['shin' + s], _knee, _foot);
+    L['foot' + s].position.set(_foot.x, _foot.y + 0.02, _foot.z + 0.03);
+    _sh.set(sign * 0.19, rig.shoulder.y - 0.02, rig.shoulder.z);
+    const a = t * 9 + (sign > 0 ? 0 : 2.1);
+    _hand.set(_sh.x + sign * (0.28 + 0.22 * calm), _sh.y + wv * (0.25 + 0.3 * Math.sin(a)) - calm * 0.12, _sh.z + Math.cos(a) * 0.35 * wv + 0.05);
+    _elb.set((_sh.x + _hand.x) / 2 + sign * 0.04, (_sh.y + _hand.y) / 2 - 0.06, (_sh.z + _hand.z) / 2);
+    placeTube(L['upper' + s], _sh, _elb);
+    placeTube(L['fore' + s], _elb, _hand);
+  }
+}
+
+// ---------- Wetter: nasse Straßen und Regen ----------
+const MAT_DRY = new Map([[asphaltMat, [0.92, 1]], [pavingMat, [0.85, 1]], [countryMat, [0.9, 1]], [markMat, [0.7, 1]], [zebraMat, [0.7, 1]]]);
+const rainTex = new B.DynamicTexture('rainTex', { width: 8, height: 64 }, scene, false);
+{
+  const c = rainTex.getContext(), gr = c.createLinearGradient(0, 0, 0, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = gr; c.fillRect(2, 0, 4, 64); rainTex.update(); rainTex.hasAlpha = true;
+}
+const rainPS = new B.ParticleSystem('rain', QUAL === 'low' ? 1500 : 4000, scene);
+rainPS.particleTexture = rainTex; rainPS.emitter = new V3();
+rainPS.minEmitBox = new V3(-22, 6, -22); rainPS.maxEmitBox = new V3(22, 14, 22);
+rainPS.direction1 = new V3(-0.8, -22, -0.8); rainPS.direction2 = new V3(0.8, -26, 0.8);
+rainPS.minEmitPower = rainPS.maxEmitPower = 1; rainPS.updateSpeed = 1 / 60;
+rainPS.minLifeTime = 0.5; rainPS.maxLifeTime = 0.75;
+rainPS.minSize = 0.5; rainPS.maxSize = 0.8; rainPS.minScaleX = rainPS.maxScaleX = 0.09;
+rainPS.billboardMode = B.ParticleSystem.BILLBOARDMODE_STRETCHED;
+rainPS.color1 = new B.Color4(0.85, 0.9, 1, 0.55); rainPS.color2 = new B.Color4(0.75, 0.8, 0.9, 0.42); rainPS.colorDead = new B.Color4(0.7, 0.75, 0.85, 0);
+rainPS.emitRate = QUAL === 'low' ? 2000 : 5000; rainPS.blendMode = B.ParticleSystem.BLENDMODE_STANDARD;
+function applyWeather() {
+  const rain = weather === 'rain', damp = rain ? 1 : 0;
+  for (const [m, [rough]] of MAT_DRY) {
+    m.roughness = lerp(rough, m === asphaltMat ? 0.22 : 0.4, damp);
+    m.albedoColor = new C3(1, 1, 1).scale(1 - 0.38 * damp);
+    m.environmentIntensity = 1 + damp * 0.8;
+  }
+  if (rain) rainPS.start(); else rainPS.stop();
+  applyDaytime();
+}
+
+// ---------- Film-Look: entsättigt, warme Lichter, Körnung, mehr Glühen ----------
+function applyLook() {
+  const ip = pipeline.imageProcessing, real = look === 'real';
+  ip.colorCurvesEnabled = real;
+  if (real) {
+    const c = new B.ColorCurves();
+    c.globalSaturation = -30;
+    c.highlightsHue = 42; c.highlightsDensity = 22; c.highlightsSaturation = 15;
+    c.midtonesHue = 50; c.midtonesDensity = 8;
+    c.shadowsHue = 170; c.shadowsDensity = 14; c.shadowsExposure = -10;
+    ip.colorCurves = c;
+  }
+  ip.contrast = real ? 1.3 : 1.15; ip.exposure = real ? 1.02 : 1.05;
+  ip.vignetteWeight = real ? 2.4 : 1.2;
+  pipeline.bloomEnabled = QUAL === 'high' || nightOn || (real && QUAL !== 'low');
+  pipeline.bloomThreshold = real ? 0.72 : 0.85; pipeline.bloomWeight = real ? 0.38 : 0.25; pipeline.bloomKernel = 64;
+  pipeline.grainEnabled = real && QUAL !== 'low';
+  if (pipeline.grainEnabled) { pipeline.grain.intensity = 6; pipeline.grain.animated = true; }
+  pipeline.chromaticAberrationEnabled = real && QUAL === 'high';
+  if (pipeline.chromaticAberrationEnabled) pipeline.chromaticAberration.aberrationAmount = 10;
+}
+
+// ---------- Fußgänger auf den Gehwegen ----------
+const pedMat = new B.PBRMaterial('pedM', scene);
+pedMat.albedoColor = C3.White(); pedMat.roughness = 0.85; pedMat.metallic = 0;
+function pedTpl(mesh, pivotDown = 0) {
+  if (pivotDown) mesh.bakeTransformIntoVertices(M4.Translation(0, -pivotDown, 0));
+  mesh.material = pedMat; mesh.registerInstancedBuffer('color', 4);
+  mesh.instancedBuffers.color = new B.Color4(1, 1, 1, 1);
+  mesh.position.y = -200; caster(mesh);
+  return mesh;
+}
+const pedTorso = pedTpl(B.MeshBuilder.CreateBox('pedTorso', { width: 0.42, height: 0.6, depth: 0.24 }, scene));
+const pedHead = pedTpl(B.MeshBuilder.CreateSphere('pedHead', { diameter: 0.23, segments: 8 }, scene));
+const pedLeg = pedTpl(B.MeshBuilder.CreateCylinder('pedLeg', { height: 0.86, diameter: 0.14, tessellation: 8 }, scene), 0.43);
+const pedArm = pedTpl(B.MeshBuilder.CreateCylinder('pedArm', { height: 0.6, diameter: 0.09, tessellation: 6 }, scene), 0.3);
+const SHIRTS = ['#3b3f46', '#6b2f2a', '#2e4a62', '#8a8070', '#d9d4c7', '#4f5b3a', '#9b7b4a', '#1f1f22', '#7a2a44', '#c4c9cf'];
+const PANTS = ['#22252b', '#3a3f4a', '#4b3b2b', '#2b3b52', '#5a5a5a'];
+const SKINS = ['#f1c7a5', '#d8a27c', '#a86f4a', '#6e4630', '#e9b998'];
+const peds = [];
+{
+  const R = rng(77), col = (h) => { const c = C3.FromHexString(h).toLinearSpace(); return new B.Color4(c.r, c.g, c.b, 1); };
+  const n = QUAL === 'low' ? 24 : 48, off = WORLD.road / 2 + 2.2;
+  for (let k = 0; k < n; k++) {
+    const bi = Math.floor(R() * (WORLD.grid - 1)), bj = Math.floor(R() * (WORLD.grid - 1));
+    const x0 = streetPos(bi) + off, x1 = streetPos(bi + 1) - off, z0 = streetPos(bj) + off, z1 = streetPos(bj + 1) - off;
+    const root = new B.TransformNode('ped', scene);
+    const shirt = col(SHIRTS[Math.floor(R() * SHIRTS.length)]), pants = col(PANTS[Math.floor(R() * PANTS.length)]), skin = col(SKINS[Math.floor(R() * SKINS.length)]);
+    const part = (tpl, c, x, y, z) => { const m = tpl.createInstance('p'); m.parent = root; m.position.set(x, y, z); m.instancedBuffers.color = c; return m; };
+    const s = 0.92 + R() * 0.16;
+    root.scaling.setAll(s);
+    const ped = {
+      root, x0, x1, z0, z1, per: 2 * (x1 - x0 + z1 - z0), s: R() * 400, dir: R() < 0.5 ? 1 : -1, speed: 1.1 + R() * 0.6,
+      phase: R() * 6, side: 0, down: 0, fallK: 0, fallYaw: 0, x: 0, z: 0, hx: 0, hz: 0,
+      torso: part(pedTorso, shirt, 0, 1.17, 0), head: part(pedHead, skin, 0, 1.6, 0),
+      legL: part(pedLeg, pants, -0.1, 0.87, 0), legR: part(pedLeg, pants, 0.1, 0.87, 0),
+      armL: part(pedArm, shirt, -0.27, 1.43, 0), armR: part(pedArm, shirt, 0.27, 1.43, 0),
+    };
+    peds.push(ped);
+  }
+}
+function pedPath(p) {
+  const w = p.x1 - p.x0, h = p.z1 - p.z0;
+  let s = ((p.s % p.per) + p.per) % p.per;
+  if (s < w) return [p.x0 + s, p.z0, 1, 0, 0, 1];
+  s -= w; if (s < h) return [p.x1, p.z0 + s, 0, 1, -1, 0];
+  s -= h; if (s < w) return [p.x1 - s, p.z1, -1, 0, 0, -1];
+  s -= w; return [p.x0, p.z1 - s, 0, -1, 1, 0];
+}
+function updatePeds(dt) {
+  const v = player.rider.speed;
+  for (const p of peds) {
+    if (p.down > 0) {
+      p.down -= dt;
+      p.fallK = p.down > 1 ? Math.min(1, p.fallK + dt * 4) : Math.max(0, p.down); // nach ein paar Sekunden wieder aufstehen
+      if (p.down <= 0) { p.down = 0; p.fallK = 0; }
+    } else {
+      const dx = player.x - p.x, dz = player.z - p.z, d = Math.hypot(dx, dz);
+      const near = d < 6 && Math.abs(v) > 2 && !player.crashed && player.alt < 1.2;
+      p.side = lerp(p.side, near ? 1.3 : 0, 1 - Math.exp(-dt * 4)); // zur Seite ausweichen
+      p.s += p.dir * p.speed * dt * (near ? 0.3 : 1);
+      p.phase += dt * p.speed * 5.2 * (near ? 0.3 : 1);
+    }
+    const [bx, bz, fx, fz, nx, nz] = pedPath(p);
+    if (!p.down) { p.x = bx + nx * p.side; p.z = bz + nz * p.side; }
+    // Zusammenstoß mit dem Rad
+    if (!p.down && !player.crashed && player.alt < 1.2 && Math.abs(v) > 1.5 && Math.hypot(player.x - p.x, player.z - p.z) < 0.65) {
+      p.down = 4.5; p.fallK = 0; p.fallYaw = player.heading;
+      p.hx = p.x + Math.sin(player.heading) * Math.min(2, v * 0.2); p.hz = p.z + Math.cos(player.heading) * Math.min(2, v * 0.2);
+      audio.thump(0.7); shake = Math.max(shake, 0.12);
+      player.rider.speed *= 0.4;
+      if (Math.abs(v) > 6 && !cheat.god) crash('Mit einem Fußgänger zusammengestoßen!');
+      else toast('😠 He, pass doch auf!', 'bad');
+    }
+    // Darstellen
+    const r = p.root;
+    if (p.down) {
+      const k = p.fallK;
+      r.position.set(lerp(p.x, p.hx, k), CURB + k * 0.12, lerp(p.z, p.hz, k));
+      r.rotation.set(k * Math.PI / 2, p.fallYaw, 0);
+      p.legL.rotation.set(0, 0, -0.35 * k); p.legR.rotation.set(0, 0, 0.35 * k);
+      p.armL.rotation.set(0, 0, -1.3 * k); p.armR.rotation.set(0, 0, 1.3 * k);
+    } else {
+      r.position.set(p.x, CURB, p.z);
+      r.rotation.set(0, Math.atan2(fx * p.dir, fz * p.dir), 0);
+      const sw = Math.sin(p.phase);
+      p.legL.rotation.set(sw * 0.5, 0, 0); p.legR.rotation.set(-sw * 0.5, 0, 0);
+      p.armL.rotation.set(-sw * 0.45, 0, -0.06); p.armR.rotation.set(sw * 0.45, 0, 0.06);
+    }
+  }
+}
+updatePeds(0);
+applyWeather();
+applyLook();
+
+// =====================================================================
 // Hauptschleife
 // =====================================================================
 buildBike(save.bike);
@@ -1556,7 +1798,7 @@ scene.onBeforeRenderObservable.add(() => {
   const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
   if (!paused) {
     acc += dt * cheat.time;
-    while (acc >= FIXED) { physics(FIXED); updateCars(FIXED); acc -= FIXED; }
+    while (acc >= FIXED) { physics(FIXED); updateCars(FIXED); updatePeds(FIXED); acc -= FIXED; }
   } else if (!started) {
     // Im Startmenü: Kamera kreist langsam um das Rad
     player.y = groundY(player.x, player.z);
@@ -1572,12 +1814,13 @@ scene.onBeforeRenderObservable.add(() => {
   bikeRoot.scaling.setAll(sc);
   rocket.on = cheat.rocket;
   if (cheat.rocket) rocket.thrust(paused ? 0 : player.thrust);
+  if (weather === 'rain') rainPS.emitter.copyFrom(camera.position);
   flyBtns.show(cheat.fly && isTouch && !paused);
   const r = player.rider;
   if (r.cadence > 0) crankVis = r.crank; // stehende Kurbel beim Rollen
   rig.front.rotation.x = r.wheelRot; rig.rear.rotation.x = r.wheelRot;
   rig.steer.rotation.y = player.steer * 1.4;
-  animateRider(crankVis, player.steer * 1.4);
+  if (rd.on) { updateRagdoll(paused ? 0 : dt * cheat.time); flailRider(rd.t, rd.calm); } else animateRider(crankVis, player.steer * 1.4);
   // Flaschen drehen/wieder auftauchen
   for (const b of bottles) {
     if (b.cool > 0 && !paused) { b.cool -= dt; if (b.cool <= 0) b.mesh.setEnabled(true); }
@@ -1629,12 +1872,13 @@ const headlight = new B.SpotLight('headlight', new V3(0, 1.1, 0.7), new V3(0, -0
 headlight.parent = bikeRoot; headlight.diffuse = new C3(1, 0.95, 0.8); headlight.intensity = 0; headlight.range = 40;
 function setNight(v) {
   nightOn = v; headlight.intensity = v ? 60 : 0;
-  pipeline.bloomEnabled = v || QUAL === 'high';
+  applyLook();
   applyDaytime();
 }
 function teleport(x, z, heading = player.heading) {
   player.alt = 0; player.altV = 0;
   player.x = x; player.z = z; player.heading = heading; player.crashed = 0; player.fall = 0;
+  attachRag();
   player.rider = { ...player.rider, speed: 0 };
   player.safe = { x, z, heading };
   camPos.set(x - Math.sin(heading) * 4, groundY(x, z) + 2, z - Math.cos(heading) * 4);
@@ -1679,6 +1923,6 @@ const admin = setupAdmin({
     { label: '🗑️ Zurücksetzen', run: () => { if (!confirm('Wirklich den ganzen Spielstand löschen?')) return ''; save = { ...DEFAULT, up: { ...DEFAULT.up }, owned: ['stadt'], colors: {} }; persist(); selectBike('stadt'); renderMenu(); return 'Spielstand zurückgesetzt'; } },
   ],
 });
-Object.assign(window.__fahrrad, { cheat, rainbow, setNight, keys });
+Object.assign(window.__fahrrad, { cheat, rainbow, setNight, keys, crash, peds, rd, teleport, bikeRoot, rag, camera });
 scene.executeWhenReady(() => { $('play').disabled = false; $('play').textContent = '▶ Losfahren'; });
 $('play').disabled = true;
