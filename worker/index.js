@@ -11,6 +11,11 @@ import { FILES, BABYLON_VERSION } from './static.gen.js';
 import { externalAssetUrl } from '../shared/assets.js';
 import { createAdminService, createAdminStore } from '../server/adminCheck.js';
 
+const NOT_FOUND = `<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nicht gefunden</title><body style="font:18px system-ui;background:#111;color:#eee;padding:24px;line-height:1.6">
+<h1>🤔 Seite nicht gefunden</h1><p>Hier geht's zu den Spielen:</p>
+<p>🌍 <a style="color:#6cf" href="/">Open World</a><br>🚲 <a style="color:#6cf" href="/fahrrad/">Fahrrad-Simulator</a><br>🛹 <a style="color:#6cf" href="/skate/">Skate-Simulator</a><br>🚵 <a style="color:#6cf" href="/bike/">Mountainbike 3D</a><br>👹 <a style="color:#6cf" href="/monster/">Monster Morph</a></p></body></html>`;
+
 // Babylon.js kommt vom npm-CDN (genau die Version aus package-lock), alles andere ist eingebettet.
 const CDN = {
   '/lib/babylonjs/babylon.js': `https://cdn.jsdelivr.net/npm/babylonjs@${BABYLON_VERSION}/babylon.js`,
@@ -107,8 +112,14 @@ export default {
       const r = await fetch(src, { cf: { cacheEverything: true, cacheTtl: 604800 } });
       return new Response(r.body, { status: r.status, headers: { 'content-type': r.headers.get('content-type') || 'application/octet-stream', 'cache-control': 'public, max-age=604800' } });
     }
-    const f = FILES[url.pathname];
-    if (!f) return new Response('Nicht gefunden', { status: 404 });
+    let f = FILES[url.pathname];
+    if (!f) {
+      // Großbuchstaben (z. B. „/Fahrrad“ vom iPad), fehlender Schrägstrich, Leerzeichen/Satzzeichen am Ende
+      const p = decodeURIComponent(url.pathname).toLowerCase().trim().replace(/[\s.,;:!?)\]>*]+$/, '');
+      const alt = [p, p + '/', p.replace(/\/index\.html$/, '/')].find((x) => FILES[x]);
+      if (alt && alt !== url.pathname) return Response.redirect(url.origin + alt + url.search, 302);
+      return new Response(NOT_FOUND, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    }
     return new Response(f.body, { headers: { 'content-type': f.type, 'cache-control': 'no-cache' } });
   },
 };
