@@ -78,6 +78,7 @@ export default {
     if (url.pathname === '/monster-ws') return env.MONSTER.get(env.MONSTER.idFromName('main')).fetch(request);
     if (url.pathname === '/bike') return Response.redirect(url.origin + '/bike/', 301);
     if (url.pathname === '/monster') return Response.redirect(url.origin + '/monster/', 301);
+    if (url.pathname === '/fahrrad') return Response.redirect(url.origin + '/fahrrad/', 301);
     if (url.pathname === '/health') return new Response('ok');
     if (CDN[url.pathname]) {
       const r = await fetch(CDN[url.pathname], { cf: { cacheEverything: true, cacheTtl: 86400 } });

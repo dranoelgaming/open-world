@@ -17,7 +17,7 @@ jobs:
       - run: npm ci
       - name: Syntax prüfen
         run: |
-          for f in server/*.js worker/index.js public/game.js public/bike/bike.js public/monster/monster.js shared/*.js; do node --check "$f"; done
+          for f in server/*.js worker/index.js public/game.js public/bike/bike.js public/monster/monster.js public/fahrrad/fahrrad.js shared/*.js; do node --check "$f"; done
       - name: Server- und Datenbank-Tests
         run: npm test
 

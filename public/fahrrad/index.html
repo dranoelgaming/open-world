@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1d3b55">
+  <title>Fahrrad-Simulator</title>
+  <link rel="stylesheet" href="/fahrrad/style.css">
+  <script src="/lib/babylonjs/babylon.js"></script>
+  <script src="/lib/babylonjs-materials/babylonjs.materials.min.js"></script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- Menü -->
+  <div id="menu" class="screen">
+    <div class="card">
+      <h1>🚲 FAHRRAD-<span>SIMULATOR</span></h1>
+      <p class="sub">Radle durch die Stadt und über die Hügel, liefere Pakete aus und fahr Zeitrennen.</p>
+      <div class="stats">
+        <div><small>Geld</small><b id="mMoney">0 €</b></div>
+        <div><small>Gefahren</small><b id="mKm">0 km</b></div>
+        <div><small>Lieferungen</small><b id="mJobs">0</b></div>
+      </div>
+      <button id="play" class="big">Lade …</button>
+      <div class="tabs">
+        <button data-tab="shop" class="ghost sel">🛒 Fahrradladen</button>
+        <button data-tab="settings" class="ghost">⚙️ Einstellungen</button>
+        <button data-tab="help" class="ghost">🎮 Steuerung</button>
+      </div>
+      <div id="tab-shop" class="tab">
+        <div id="bikes" class="list"></div>
+        <h3>Training & Zubehör</h3>
+        <div id="upgrades" class="list"></div>
+        <label>Rahmenfarbe <input id="color" type="color"></label>
+      </div>
+      <div id="tab-settings" class="tab" hidden>
+        <label>Grafik <select id="quality"><option value="high">Hoch</option><option value="medium">Mittel</option><option value="low">Niedrig</option></select></label>
+        <label>Tageszeit <select id="daytime"><option value="morning">Morgen</option><option value="noon">Mittag</option><option value="evening">Abendsonne</option></select></label>
+        <label>Gangschaltung <select id="shift"><option value="auto">Automatisch</option><option value="manual">Selbst schalten</option></select></label>
+        <label>Verkehr <select id="traffic"><option value="0">Keine Autos</option><option value="8">Wenig</option><option value="16">Normal</option><option value="26">Viel</option></select></label>
+        <p class="hint">Grafik-Änderungen gelten nach dem Neuladen der Seite.</p>
+      </div>
+      <div id="tab-help" class="tab" hidden>
+        <table class="keys">
+          <tr><td>W / ↑</td><td>Treten</td></tr>
+          <tr><td>S / ↓</td><td>Bremsen</td></tr>
+          <tr><td>A D / ← →</td><td>Lenken</td></tr>
+          <tr><td>Shift</td><td>Sprinten (kostet Ausdauer)</td></tr>
+          <tr><td>Q / E</td><td>Gang runter / hoch</td></tr>
+          <tr><td>J</td><td>Lieferauftrag annehmen</td></tr>
+          <tr><td>B</td><td>Klingel</td></tr>
+          <tr><td>C</td><td>Kamera wechseln</td></tr>
+          <tr><td>M</td><td>Große Karte</td></tr>
+          <tr><td>R</td><td>Zurück auf die Straße</td></tr>
+          <tr><td>Esc / P</td><td>Pause & Menü</td></tr>
+        </table>
+        <p class="hint">Tipp: Im kleinen Gang kommst du besser den Berg hoch. Die Trittfrequenz (U/min) sollte um 80–90 liegen.</p>
+      </div>
+      <p class="hint"><a href="/">← Open World</a> · <a href="/bike/">Mountainbike 3D</a> · <a href="/monster/">Monster Morph</a></p>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" hidden>
+    <div id="mission" hidden><b id="misTitle"></b><span id="misText"></span><i id="misTime"></i></div>
+    <div id="nav" hidden><div id="navArrow">➤</div><span id="navDist"></span></div>
+    <div id="toast"></div>
+    <div id="money">0 €</div>
+    <canvas id="minimap" width="200" height="200"></canvas>
+    <div id="dash">
+      <div id="speedo"><b id="speed">0</b><small>km/h</small></div>
+      <div id="gearBox"><small>GANG</small><b id="gear">1</b><span id="cad">0 U/min</span></div>
+      <div id="bars">
+        <div class="bar"><span>Ausdauer</span><div><i id="stam"></i></div></div>
+        <div class="bar"><span id="powLabel">Kraft</span><div><i id="pow"></i></div></div>
+      </div>
+    </div>
+    <div id="hint" class="kbd-only">W treten · S bremsen · A/D lenken · Shift sprinten · J Auftrag · B klingeln · C Kamera · Esc Menü</div>
+    <div id="offer" hidden>
+      <b>📦 Lieferauftrag</b>
+      <p id="offerText"></p>
+      <div class="row"><button id="offerOk">Annehmen (J)</button><button id="offerNo" class="ghost">Anderer</button></div>
+    </div>
+    <div id="bigmap" hidden><canvas id="bigmapC" width="800" height="800"></canvas><small>M oder tippen zum Schließen</small></div>
+  </div>
+
+  <!-- Touch-Steuerung -->
+  <div id="touch" hidden>
+    <div class="left"><button id="tLeft">◀</button><button id="tRight">▶</button></div>
+    <div class="top"><button id="tMenu">⏸</button><button id="tCam">📷</button><button id="tMap">🗺️</button><button id="tBell">🔔</button><button id="tJob">📦</button></div>
+    <div class="right">
+      <div class="gears"><button id="tGearDn">G−</button><button id="tGearUp">G+</button></div>
+      <button id="tSprint">⚡</button>
+      <button id="tBrake">BREMSE</button>
+      <button id="tPedal">TRETEN</button>
+    </div>
+  </div>
+
+  <script type="module" src="/fahrrad/fahrrad.js"></script>
+</body>
+</html>

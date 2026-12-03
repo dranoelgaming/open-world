@@ -39,6 +39,20 @@ Unter **`/bike/`** (lokal http://localhost:3000/bike/) läuft ein eigenes Fahrra
 Auf Handy/Tablet: Regler links unten = lenken, Knöpfe rechts (BREMSE, ⬆, ↺, ↻, TRICKS, 🚶, 📷).
 Admin (`dranoelgaming`) im Chat: `/kick Name`, `/ban Name`, `/unban Name`, `/say Text`.
 
+## 🚲 Fahrrad-Simulator
+
+Unter **`/fahrrad/`** (lokal http://localhost:3000/fahrrad/) läuft ein Fahrrad-Simulator für eine Person:
+
+- **Welt:** Stadt mit 36 Häuserblöcken, Bürgersteigen, Zebrastreifen, Laternen, Park und 8 Läden. Drumherum eine 3 km lange Landstraße durch Hügel, Wälder und an Seen vorbei, mit 5 Bauernhöfen
+- **Fahrphysik:** Tretkraft, Drehmoment und Trittfrequenz, echte Gangübersetzungen, Luft- und Rollwiderstand, Steigungen, Bremse, Kurvenlage. Gras bremst (außer beim Mountainbike), Bordsteine rütteln
+- **Ausdauer:** Normales Treten geht immer, Sprinten (Shift) kostet Kraft. Trinkflaschen an der Straße füllen sie wieder auf
+- **Verkehr:** Autos fahren durch die Stadt, biegen ab, bremsen für dich und hupen, wenn du im Weg stehst. Ein Zusammenstoß heißt Sturz
+- **Lieferaufträge (J):** Beim Laden abholen, in der Zeit ausliefern, Zeitbonus. Zerbrechliche Ware geht bei Stürzen kaputt
+- **Zeitfahren:** Am blauen Strahl startet ein Rennen durch 12 Tore auf der Landstraße, mit Rekord
+- **Fahrradladen:** Hollandrad, Trekkingrad, Mountainbike, Rennrad und E-Bike. Dazu Training, Ausdauer-Training, Lenkerkorb und Rahmenfarbe
+- Schaltautomatik oder selbst schalten (Q/E), 4 Kameras (C), Minikarte und große Karte (M), Klingel (B), Tageszeit, Verkehrsmenge, Touch-Steuerung
+- Physik, Welt und Aufträge stehen in `shared/fahrrad.js` (Tests: `test/fahrrad.test.js`), Grafik und Spielablauf in `public/fahrrad/fahrrad.js`. Der Spielstand liegt im Browser (localStorage)
+
 ## 👹 Monster Morph
 
 Unter **`/monster/`** (lokal http://localhost:3000/monster/) läuft ein 3D-Runner: Dein Monster rennt über einen Steindamm durch einen Lava-Canyon und verwandelt sich unterwegs.
