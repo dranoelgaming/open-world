@@ -45,6 +45,8 @@ Im Menü unten auf **„👑 Admin-Login“** tippen (oder **F2** drücken). Nam
 
 - **Fahrrad-Simulator:** Geld (+1.000/+10.000 €), alle Räder, alle Upgrades, Superkraft ×3, unendliche Ausdauer, unverwundbar, Verkehr an/aus, Teleport (Stadtmitte, Zeitfahr-Start, Auftrag, höchster Punkt), Tageszeit, Auftrag sofort erledigen, Spielstand zurücksetzen
 - **Skate-Simulator:** Geld, alle Boards, Können auf Maximum, alle Ziele, Mondschwerkraft, kein Sturz, Mega-Sprung und Tempo, +60 s Session-Zeit, alle goldenen Rollen, Teleport (Quarterpipe, Halfpipe, Treppe, Funbox), Spielstand zurücksetzen
+- **Admin-Spaß im Fahrrad-Simulator:** 🚀 Raketen-Antrieb (Shift, bis ~160 km/h), 🕊️ Fliegen (Leertaste hoch, X runter, in der Luft keine Hindernisse), 🦘 Hüpf-Rad (Leertaste), 🎳 Auto-Bowling (angefahrene Autos fliegen weg), 🦖 Riesen-Rad und 🐭 Mini-Rad, 🌈 Regenbogen-Spur, 🐌 Zeitlupe und ⏩ Zeitraffer, 🌙 Nacht mit Fahrradlicht und leuchtenden Laternen, 🎉 Konfetti, 💸 Geldregen, Teleport per Klick auf die große Karte
+- **Admin-Spaß im Skate-Simulator:** 🚀 Raketen-Board (W), 🛸 Hoverboard (Leertaste in der Luft halten), ✨ Punkte ×10, 🦖 Riesen-Skater, 🐭 Mini-Skater, 🛹 Riesen-Board, 🌈 Regenbogen-Spur, 🐌 Zeitlupe, 🎉 Konfetti, 💸 Geldregen
 - Hinweis: Beide Spiele speichern im Browser. Der Code schützt das Admin-Menü, aber wer sich auskennt, kann seinen eigenen Spielstand im Browser trotzdem ändern
 
 ## 🛹 Skate-Simulator

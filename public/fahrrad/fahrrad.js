@@ -4,6 +4,7 @@ import {
   buildWorld, collideBuildings, makeJob, jobReward, raceReward, fmtTime, rng, fbm,
 } from '/shared/fahrrad.js';
 import { setupAdmin } from '/admin.js';
+import { createRocket, createRainbow, confetti, holdButtons } from '/adminFx.js';
 
 const B = window.BABYLON;
 const V3 = B.Vector3, Q4 = B.Quaternion, C3 = B.Color3, M4 = B.Matrix;
@@ -68,13 +69,19 @@ const DAY = {
   morning: { dir: [0.75, -0.38, 0.55], sun: [1, 0.86, 0.72], int: 2.5, hemi: 0.75, sky: [0.66, 0.78, 0.92], fog: [0.75, 0.8, 0.86] },
   noon: { dir: [-0.35, -0.85, 0.4], sun: [1, 0.97, 0.9], int: 3.0, hemi: 0.85, sky: [0.55, 0.72, 0.95], fog: [0.72, 0.8, 0.9] },
   evening: { dir: [-0.8, -0.34, 0.52], sun: [1, 0.74, 0.5], int: 2.8, hemi: 0.6, sky: [0.85, 0.7, 0.55], fog: [0.86, 0.74, 0.62] },
+  night: { dir: [0.3, -0.7, 0.4], sun: [0.55, 0.65, 1], int: 0.35, hemi: 0.16, sky: [0.25, 0.3, 0.55], fog: [0.04, 0.05, 0.1] }, // nur Admin
 };
+let nightOn = false;
+const lampMat = new B.StandardMaterial('lampGlow', scene);
+lampMat.diffuseColor = new C3(0.35, 0.36, 0.38); lampMat.specularColor = new C3(0.2, 0.2, 0.2);
 function applyDaytime() {
-  const d = DAY[daytime] || DAY.evening;
+  const d = nightOn ? DAY.night : DAY[daytime] || DAY.evening;
   sun.direction = new V3(...d.dir).normalize();
   sun.diffuse = new C3(...d.sun); sun.intensity = d.int;
   hemi.intensity = d.hemi; hemi.diffuse = new C3(...d.sky);
-  sky.sunPosition = sun.direction.scale(-500);
+  sky.sunPosition = nightOn ? new V3(0, -60, 500) : sun.direction.scale(-500);
+  sky.luminance = nightOn ? 0.05 : 1;
+  lampMat.emissiveColor = nightOn ? new C3(1, 0.85, 0.45) : C3.Black();
   sky.inclination = 0;
   scene.fogColor = new C3(...d.fog);
   scene.clearColor = new B.Color4(d.fog[0], d.fog[1], d.fog[2], 1);
@@ -473,7 +480,7 @@ for (const f of world.farms) {
   const pole = B.MeshBuilder.CreateCylinder('pole', { height: 5.5, diameterTop: 0.1, diameterBottom: 0.16, tessellation: 8 }, scene);
   pole.material = metalGrey; pole.setPivotPoint(new V3(0, -2.75, 0));
   const head = B.MeshBuilder.CreateBox('lampHead', { width: 0.3, height: 0.18, depth: 0.9 }, scene);
-  head.material = metalGrey;
+  head.material = lampMat;
   const pm = [], hm = [], m = new M4(), q = new Q4();
   for (let i = 0; i < WORLD.grid; i++) for (let k = 0; k < WORLD.grid - 1; k++) for (const off of [16, 48]) {
     const along = streetPos(k) + off, side = (k + i + (off > 20 ? 1 : 0)) % 2 ? 1 : -1;
@@ -817,8 +824,29 @@ function carPose(c) {
   return { x, z, fx: fx / l, fz: fz / l };
 }
 const inBox = (x, z, n) => { const [nx, nz] = nodeXZ(n); return Math.abs(x - nx) < WORLD.road / 2 + 1 && Math.abs(z - nz) < WORLD.road / 2 + 1; };
+// Admin: Auto-Bowling – angefahrene Autos fliegen durch die Luft
+function bowl(c, v) {
+  const fx = Math.sin(player.heading), fz = Math.cos(player.heading), p = Math.max(6, v) * 0.9;
+  c.fly = { x: c.x, y: 0, z: c.z, vx: fx * p + (Math.random() - 0.5) * 4, vy: 7 + p * 0.5, vz: fz * p + (Math.random() - 0.5) * 4, rx: 0, rz: 0, sx: (Math.random() - 0.5) * 8, sz: (Math.random() - 0.5) * 8, t: 0 };
+  audio.thump(1); shake = Math.max(shake, 0.25);
+  addMoney(5);
+  toast('🎳 STRIKE!', 'good', '+5 €');
+}
+function updateFlyingCar(c, dt) {
+  const f = c.fly;
+  f.t += dt; f.vy -= 9.81 * dt;
+  f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.rx += f.sx * dt; f.rz += f.sz * dt;
+  const gy = Math.max(groundY(f.x, f.z) - CURB, 0);
+  if (f.y < gy) { f.y = gy; f.vy = Math.abs(f.vy) * 0.35; f.vx *= 0.6; f.vz *= 0.6; f.sx *= 0.5; f.sz *= 0.5; }
+  c.mesh.position.set(f.x, f.y, f.z);
+  c.mesh.rotation.x = f.rx; c.mesh.rotation.z = f.rz;
+  if (f.t > 3.5) { // Auto taucht wieder auf seiner Straße auf
+    c.fly = null; c.mesh.rotation.x = 0; c.mesh.rotation.z = 0; c.speed = 0;
+  }
+}
 function updateCars(dt) {
   for (const c of cars) {
+    if (c.fly) { updateFlyingCar(c, dt); continue; }
     // Wie schnell darf ich? Hindernis vorne (Auto oder Fahrrad)
     let target = c.phase === 'corner' && c.turn ? 4.5 : c.cruise;
     let gap = Infinity, bikeBlock = false;
@@ -901,11 +929,11 @@ const bottles = world.bottles.map((b) => {
 // =====================================================================
 const player = {
   x: world.spawn.x, z: world.spawn.z, y: 0, heading: world.spawn.heading, steer: 0, lean: 0, pitch: 0,
-  rider: newRider(save.bike), crashed: 0, fall: 0, safe: null, bump: 0, distAcc: 0,
+  rider: newRider(save.bike), crashed: 0, fall: 0, safe: null, bump: 0, distAcc: 0, alt: 0, altV: 0, thrust: 0,
 };
 player.rider.bike = save.bike;
 let mode = 'free'; // free | pickup | deliver | race
-const cheat = { boost: false, stamina: false, god: false };
+const cheat = { boost: false, stamina: false, god: false, rocket: false, fly: false, jump: false, size: 1, rainbow: false, time: 1, bowling: false };
 let job = null, jobTimer = 0, damage = 0, jobsDone = 0, offer = null;
 let race = null;
 let camMode = 0; // 0 Verfolger, 1 Weit, 2 Helm, 3 Seite
@@ -930,6 +958,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyC') cycleCam();
   if (e.code === 'KeyM') toggleMap();
   if (e.code === 'KeyR') respawn(false);
+  if (e.code === 'Space' && cheat.jump && !cheat.fly && player.alt < 0.05 && !player.crashed) { player.altV = 7.5; audio.thump(0.3); }
   if (e.code === 'KeyJ') { if (offer) acceptOffer(); else requestJob(); }
   if (e.code === 'KeyN' && offer) requestJob();
 });
@@ -950,7 +979,17 @@ tap('tGearUp', () => shift(1)); tap('tGearDn', () => shift(-1));
 tap('tBell', () => audio.bell()); tap('tCam', () => cycleCam()); tap('tMap', () => toggleMap());
 tap('tMenu', () => setPaused(true));
 tap('tJob', () => { if (offer) acceptOffer(); else requestJob(); });
-$('bigmap').addEventListener('pointerdown', () => toggleMap(false));
+$('bigmap').addEventListener('pointerdown', (e) => {
+  // Admin: Klick auf die große Karte = dorthin teleportieren
+  const cv = $('bigmapC'), r = cv.getBoundingClientRect();
+  if (admin?.isAdmin() && e.target === cv) {
+    const u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height;
+    const x = (u - 0.5) * WORLD.size, z = (0.5 - v) * WORLD.size, lim = WORLD.size / 2 - 32;
+    teleport(clamp(x, -lim, lim), clamp(z, -lim, lim));
+    toast('🌀 Teleportiert!', 'info');
+  }
+  toggleMap(false);
+});
 $('offerOk').onclick = () => acceptOffer();
 $('offerNo').onclick = () => requestJob();
 
@@ -1099,6 +1138,7 @@ function groundY(x, z) {
 function respawn(crash) {
   const s = player.safe || { x: world.spawn.x, z: world.spawn.z, heading: world.spawn.heading };
   player.x = s.x; player.z = s.z; player.heading = s.heading;
+  player.alt = 0; player.altV = 0;
   player.rider = { ...player.rider, speed: 0, cadence: 0 };
   player.steer = 0; player.lean = 0; player.crashed = 0; player.fall = 0;
   if (!crash) toast('Zurück auf der Straße', 'info');
@@ -1152,6 +1192,18 @@ function physics(dt) {
   const before = r.speed;
   player.rider = stepRider(r, { pedal, brake, sprint }, dt, { slope: slope / Math.sqrt(1 + slope * slope), surface, up: save.up, boost: cheat.boost ? 3 : 1 });
   if (cheat.stamina) player.rider.stamina = 1;
+  // Admin: Raketen-Antrieb (Shift / Sprint)
+  player.thrust = cheat.rocket && sprint ? 1 : 0;
+  if (player.thrust) player.rider.speed = Math.min(45, player.rider.speed + 16 * dt);
+  // Admin: Fliegen (Leertaste hoch, X runter) und Hüpfen
+  const upIn = keys.has('Space') || flyBtns.state.up, downIn = keys.has('KeyX') || flyBtns.state.down;
+  if (cheat.fly) {
+    const vy = (upIn ? 7 : 0) - (downIn ? 7 : 0);
+    player.altV = lerp(player.altV, vy, 1 - Math.exp(-dt * 4));
+  } else player.altV -= 9.81 * dt;
+  player.alt = Math.max(0, Math.min(250, player.alt + player.altV * dt));
+  if (player.alt <= 0 && player.altV < 0) { if (player.altV < -6 && !cheat.fly) { player.bump = 0.12; audio.thump(0.5); } player.altV = 0; }
+  const high = player.alt > 1.2;
   const v = player.rider.speed;
   // Lenkung
   const target = steerIn * maxSteer(Math.abs(v), bk);
@@ -1167,19 +1219,21 @@ function physics(dt) {
   let nx = player.x + Math.sin(player.heading) * v * dt, nz = player.z + Math.cos(player.heading) * v * dt;
   // Bordstein: schnell und schräg drauf = Sturz, sonst nur ein Hüpfer
   const gyOld = groundY(player.x, player.z), gyNew = groundY(nx, nz);
-  if (gyNew - gyOld > 0.1 && city) { player.bump = 0.12; audio.thump(0.4); if (v > 9.5) { crash('Über den Bordstein gestürzt'); return; } }
-  if (gyOld - gyNew > 0.1 && city) { player.bump = 0.08; audio.thump(0.3); }
+  if (high) { /* in der Luft: keine Hindernisse */ } else if (gyNew - gyOld > 0.1 && city) { player.bump = 0.12; audio.thump(0.4); if (v > 9.5) { crash('Über den Bordstein gestürzt'); return; } }
+  if (!high && gyOld - gyNew > 0.1 && city) { player.bump = 0.08; audio.thump(0.3); }
   // Häuser
-  const hb = collideBuildings(world, nx, nz, 0.45);
+  const hb = high ? { hit: false } : collideBuildings(world, nx, nz, 0.45);
   if (hb.hit) { nx = hb.x; nz = hb.z; if (v > 4.5) { crash('Gegen die Hauswand!'); return; } player.rider.speed = Math.min(player.rider.speed, 0.5); }
-  const hc = collideCircles(nx, nz, 0.35);
+  const hc = high ? { hit: false } : collideCircles(nx, nz, 0.35);
   if (hc.hit) { nx = hc.x; nz = hc.z; if (v > 4.5) { crash('Gegen ein Hindernis!'); return; } player.rider.speed = Math.min(player.rider.speed, 0.5); }
   // Autos
-  for (const c of cars) {
+  for (const c of high ? [] : cars) {
+    if (c.fly) continue;
     const rx = nx - c.x, rz = nz - c.z;
     const along = rx * c.fwd[0] + rz * c.fwd[1], lat = rx * c.fwd[1] - rz * c.fwd[0];
     if (Math.abs(along) < 2.5 && Math.abs(lat) < 1.25) {
       const rel = Math.hypot(Math.sin(player.heading) * v - c.fwd[0] * c.speed, Math.cos(player.heading) * v - c.fwd[1] * c.speed);
+      if (cheat.bowling) { bowl(c, v); continue; }
       if (rel > 3) { crash('Vom Auto erwischt!'); c.speed = 0; return; }
       // seitlich wegschieben
       const s = Math.sign(lat) || 1;
@@ -1195,17 +1249,17 @@ function physics(dt) {
   player.x = nx; player.z = nz;
   player.distAcc += dist;
   if (player.distAcc > 100) { save.km += player.distAcc / 1000; player.distAcc = 0; persist(); }
-  player.y = groundY(nx, nz);
-  player.pitch = lerp(player.pitch, Math.atan(slope), 1 - Math.exp(-dt * 10));
+  player.y = groundY(nx, nz) + player.alt;
+  player.pitch = lerp(player.pitch, player.alt > 0.3 ? -player.altV * 0.04 : Math.atan(slope), 1 - Math.exp(-dt * 10));
   // Wasser
-  if (player.y < WATER - 0.35) { crash('Ins Wasser gefallen!'); return; }
+  if (!high && player.y < WATER - 0.35) { crash('Ins Wasser gefallen!'); return; }
   // Sicherer Punkt zum Zurücksetzen
   if (road && Math.abs(v) > 1) {
     player.safeT = (player.safeT || 0) + dt;
     if (player.safeT > 1) { player.safeT = 0; player.safe = { x: player.x, z: player.z, heading: player.heading }; }
   }
   // Harte Bremsung bei Tempo + Lenken: Rutschen/Sturz im Gelände
-  if (!road && !city && Math.abs(player.lean) > 0.6 && v > 8 && !bk.offroad) crash('Im Gras weggerutscht');
+  if (!high && !cheat.rocket && !road && !city && Math.abs(player.lean) > 0.6 && v > 8 && !bk.offroad) crash('Im Gras weggerutscht');
   player.braking = brake && Math.abs(before) > 3;
   player.offroad = !road && !city;
   player.pedal = pedal;
@@ -1247,11 +1301,12 @@ function updateCamera(dt) {
     want = new V3(p.x + rx * 4.2 + fx * 0.6, p.y + 1.3, p.z + rz * 4.2 + fz * 0.6);
     look = new V3(p.x, p.y + 0.8, p.z);
   } else {
-    const back = camMode === 1 ? 8.5 + v * 0.15 : 3.6 + v * 0.06, up = camMode === 1 ? 3.6 : 1.75;
+    const S = bikeRoot.scaling.x; // Admin: Riesen-/Mini-Rad
+    const back = (camMode === 1 ? 8.5 + v * 0.15 : 3.6 + v * 0.06) * Math.max(0.6, S) + Math.min(v, 45) * (cheat.rocket ? 0.05 : 0), up = (camMode === 1 ? 3.6 : 1.75) * Math.max(0.5, S);
     want = new V3(p.x - fx * back, p.y + up, p.z - fz * back);
     const gy = groundY(want.x, want.z) + 0.6;
     if (want.y < gy) want.y = gy;
-    look = new V3(p.x + fx * 2.5, p.y + 0.9, p.z + fz * 2.5);
+    look = new V3(p.x + fx * 2.5 * S, p.y + 0.9 * S, p.z + fz * 2.5 * S);
   }
   // Kamera nicht in Häusern
   const hb = collideBuildings(world, want.x, want.z, 0.4);
@@ -1500,7 +1555,7 @@ let crankVis = 0;
 scene.onBeforeRenderObservable.add(() => {
   const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
   if (!paused) {
-    acc += dt;
+    acc += dt * cheat.time;
     while (acc >= FIXED) { physics(FIXED); updateCars(FIXED); acc -= FIXED; }
   } else if (!started) {
     // Im Startmenü: Kamera kreist langsam um das Rad
@@ -1512,6 +1567,12 @@ scene.onBeforeRenderObservable.add(() => {
   bikeRoot.rotation.set(-player.pitch, player.heading, 0);
   const fallAng = player.crashed > 0 ? player.fall * 1.35 * (player.fallDir || 1) : 0;
   bikeBody.rotation.z = -player.lean - fallAng;
+  // Admin-Effekte
+  const sc = lerp(bikeRoot.scaling.x, cheat.size, 1 - Math.exp(-dt * 5));
+  bikeRoot.scaling.setAll(sc);
+  rocket.on = cheat.rocket;
+  if (cheat.rocket) rocket.thrust(paused ? 0 : player.thrust);
+  flyBtns.show(cheat.fly && isTouch && !paused);
   const r = player.rider;
   if (r.cadence > 0) crankVis = r.crank; // stehende Kurbel beim Rollen
   rig.front.rotation.x = r.wheelRot; rig.rear.rotation.x = r.wheelRot;
@@ -1560,13 +1621,25 @@ window.__fahrrad = { player, world, cars }; // zum Testen
 // =====================================================================
 // 👑 Admin-Werkzeuge (nur dranoelgaming mit Admin-Code)
 // =====================================================================
+const rocket = createRocket(scene, bikeBody, new V3(0, 0.98, -0.62), 1.5);
+const trailNode = new B.TransformNode('trailNode', scene); trailNode.parent = bikeBody; trailNode.position.set(0, 0.25, -0.6);
+const rainbow = createRainbow(scene, trailNode, 1.1);
+const flyBtns = holdButtons([{ key: 'up', label: '⬆' }, { key: 'down', label: '⬇' }]);
+const headlight = new B.SpotLight('headlight', new V3(0, 1.1, 0.7), new V3(0, -0.25, 1), 1.0, 2, scene);
+headlight.parent = bikeRoot; headlight.diffuse = new C3(1, 0.95, 0.8); headlight.intensity = 0; headlight.range = 40;
+function setNight(v) {
+  nightOn = v; headlight.intensity = v ? 60 : 0;
+  pipeline.bloomEnabled = v || QUAL === 'high';
+  applyDaytime();
+}
 function teleport(x, z, heading = player.heading) {
+  player.alt = 0; player.altV = 0;
   player.x = x; player.z = z; player.heading = heading; player.crashed = 0; player.fall = 0;
   player.rider = { ...player.rider, speed: 0 };
   player.safe = { x, z, heading };
   camPos.set(x - Math.sin(heading) * 4, groundY(x, z) + 2, z - Math.cos(heading) * 4);
 }
-setupAdmin({
+const admin = setupAdmin({
   menuCard: document.querySelector('#menu .card'),
   notify: (m) => toast(m, 'info'),
   tools: [
@@ -1579,8 +1652,22 @@ setupAdmin({
     { label: 'Superkraft (×3)', toggle: true, get: () => cheat.boost, set: (v) => (cheat.boost = v) },
     { label: 'Unendliche Ausdauer', toggle: true, get: () => cheat.stamina, set: (v) => (cheat.stamina = v) },
     { label: 'Unverwundbar', toggle: true, get: () => cheat.god, set: (v) => (cheat.god = v) },
+    { label: '🚀 Raketen-Antrieb (Shift)', toggle: true, get: () => cheat.rocket, set: (v) => (cheat.rocket = v) },
+    { label: '🕊️ Fliegen (Leertaste/X)', toggle: true, get: () => cheat.fly, set: (v) => { cheat.fly = v; if (v) player.altV = 4; } },
+    { label: '🦘 Hüpf-Rad (Leertaste)', toggle: true, get: () => cheat.jump, set: (v) => (cheat.jump = v) },
+    { label: '🎳 Auto-Bowling', toggle: true, get: () => cheat.bowling, set: (v) => (cheat.bowling = v) },
     { label: 'Verkehr', toggle: true, get: () => cars.length > 0, set: (v) => { trafficCount = v ? 16 : 0; $('traffic').value = String(trafficCount); spawnCars(trafficCount); } },
+    { section: 'Spaß' },
+    { label: '🦖 Riesen-Rad', toggle: true, get: () => cheat.size > 1, set: (v) => (cheat.size = v ? 3 : 1) },
+    { label: '🐭 Mini-Rad', toggle: true, get: () => cheat.size < 1, set: (v) => (cheat.size = v ? 0.4 : 1) },
+    { label: '🌈 Regenbogen-Spur', toggle: true, get: () => rainbow.on, set: (v) => (rainbow.on = v) },
+    { label: '🐌 Zeitlupe', toggle: true, get: () => cheat.time < 1, set: (v) => (cheat.time = v ? 0.3 : 1) },
+    { label: '⏩ Zeitraffer', toggle: true, get: () => cheat.time > 1, set: (v) => (cheat.time = v ? 2 : 1) },
+    { label: '🌙 Nacht', toggle: true, get: () => nightOn, set: (v) => setNight(v) },
+    { label: '🎉 Konfetti!', close: true, run: () => { confetti(scene, bikeRoot.position.add(new V3(0, 1.6 * cheat.size, 0)), 500); audio.bell(); } },
+    { label: '💸 Geldregen', close: true, run: () => { addMoney(2500); renderMenu(); for (let k = 0; k < 3; k++) confetti(scene, bikeRoot.position.add(new V3((k - 1) * 2, 4, 2)), 300); return '💸 +2.500 €'; } },
     { section: 'Teleport' },
+    { label: '🗺️ Karte: hinklicken', close: true, run: () => { if (paused) { started = true; setPaused(false); } toggleMap(true); return 'Klick auf die Karte = Teleport'; } },
     { label: '🏙️ Stadtmitte', close: true, run: () => teleport(world.spawn.x, world.spawn.z, 0) },
     { label: '🏁 Zeitfahr-Start', close: true, run: () => { const p = world.loopPts[(world.raceStart.i + world.loopPts.length - 6) % world.loopPts.length]; teleport(p[0], p[2], Math.atan2(world.raceStart.x - p[0], world.raceStart.z - p[2])); } },
     { label: '📦 Zum Auftrag', close: true, run: () => { if (!job) return 'Kein Auftrag aktiv'; const t = mode === 'pickup' ? job.from : job.to; teleport(t.x + 1, t.z + 1); } },
@@ -1592,5 +1679,6 @@ setupAdmin({
     { label: '🗑️ Zurücksetzen', run: () => { if (!confirm('Wirklich den ganzen Spielstand löschen?')) return ''; save = { ...DEFAULT, up: { ...DEFAULT.up }, owned: ['stadt'], colors: {} }; persist(); selectBike('stadt'); renderMenu(); return 'Spielstand zurückgesetzt'; } },
   ],
 });
+Object.assign(window.__fahrrad, { cheat, rainbow, setNight, keys });
 scene.executeWhenReady(() => { $('play').disabled = false; $('play').textContent = '▶ Losfahren'; });
 $('play').disabled = true;

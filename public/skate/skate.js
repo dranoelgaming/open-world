@@ -5,6 +5,7 @@ import {
   upgradeCost, sessionMoney,
 } from '/shared/skate.js';
 import { setupAdmin } from '/admin.js';
+import { createRocket, createRainbow, confetti, holdButtons } from '/adminFx.js';
 
 const B = window.BABYLON;
 const V3 = B.Vector3, Q4 = B.Quaternion, C3 = B.Color3;
@@ -462,7 +463,7 @@ let sessionT = 0, sessionScore = 0, freeScore = 0, rollsGot = new Set();
 let combo = null, bankT = 0, airAdded = false, comboShowT = 0;
 let paused = true;
 let camMode = 0;
-const cheat = { grav: 1, noBail: false, mega: false };
+const cheat = { grav: 1, noBail: false, mega: false, rocket: false, hover: false, size: 1, board: 1, time: 1, x10: false };
 const CAMS = ['Verfolger', 'Weit', 'Fischauge', 'Übersicht'];
 const stats = { session: 0, rolls: 0, grindDist: 0, spin: 0, comboLen: 0, manual: 0, vertAir: 0, handrail: false };
 
@@ -547,7 +548,7 @@ function trick(name, pts) {
 }
 function bankCombo() {
   if (!combo || !combo.list.length) { combo = null; return; }
-  const v = comboValue(combo);
+  const v = comboValue(combo) * (cheat.x10 ? 10 : 1); // Admin: Punkte ×10
   if (mode === 'session') sessionScore += v; else freeScore += v;
   stats.comboLen = Math.max(stats.comboLen, combo.list.length);
   stats.session = mode === 'session' ? sessionScore : 0;
@@ -617,9 +618,10 @@ function updateCamera(dt) {
   if (vh > 0.8 && !(sk.mode === 'air' && sk.vert)) camYaw = wrapA(camYaw + wrapA(Math.atan2(sk.vx, sk.vz) - camYaw) * (1 - Math.exp(-dt * 3.5)));
   const p = new V3(sk.x, sk.y, sk.z);
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
-  let want, look = p.add(new V3(0, 0.9, 0)), fov = 1.0;
-  if (camMode === 0) want = new V3(p.x - fx * 4.2, Math.max(p.y, heightAt(p.x, p.z)) + 1.9, p.z - fz * 4.2);
-  else if (camMode === 1) want = new V3(p.x - fx * 8, Math.max(p.y, heightAt(p.x, p.z)) + 4.2, p.z - fz * 8);
+  const S = Math.max(0.6, root.scaling.x); // Admin: Riese / Mini
+  let want, look = p.add(new V3(0, 0.9 * S, 0)), fov = 1.0;
+  if (camMode === 0) want = new V3(p.x - fx * 4.2 * S, Math.max(p.y, heightAt(p.x, p.z)) + 1.9 * S, p.z - fz * 4.2 * S);
+  else if (camMode === 1) want = new V3(p.x - fx * 8 * S, Math.max(p.y, heightAt(p.x, p.z)) + 4.2 * S, p.z - fz * 8 * S);
   else if (camMode === 2) { const rx = fz, rz = -fx; want = new V3(p.x - fx * 1.8 + rx * 1.4, p.y + 0.45, p.z - fz * 1.8 + rz * 1.4); look = p.add(new V3(fx * 0.8, 0.7, fz * 0.8)); fov = 1.55; }
   else { want = new V3(clamp(p.x * 0.6, -30, 30) + 14, 13, clamp(p.z * 0.6, -30, 30) - 16); fov = 0.8; }
   // nicht in Rampen/Boxen
@@ -825,14 +827,15 @@ scene.onBeforeRenderObservable.add(() => {
   time += dt;
   const running = !paused && (mode === 'free' || mode === 'session');
   if (running) {
-    acc += dt;
+    acc += dt * cheat.time;
     const inp = readInput();
-    sk.cheat = cheat;
+    sk.cheat = cheat.rocket || cheat.hover ? { ...cheat, noBail: true } : cheat; // Rakete/Hoverboard: kein Sturz
     sk.up = cheat.mega ? { ...save.up, pop: 14, speed: 8, spin: 8, balance: 8 } : save.up;
     while (acc >= DT) {
       flipQT += DT;
       const flip = flipQ && flipQT >= 0 ? flipQ : null;
       const ev = stepSkater(sk, { ...inp, ollie: ollieQ, flip }, DT);
+      adminPowers(inp, DT);
       if (ollieQ) ollieQ = false;
       if (flip && (sk.flip || flipQT > 0.3)) flipQ = null;
       handleEvents(ev);
@@ -901,6 +904,14 @@ scene.onBeforeRenderObservable.add(() => {
     riderNode.rotation.z = -k * 1.4 * stance; riderNode.position.set(-k * 0.5 * stance, -k * 0.25, 0);
     boardNode.position.set(k * 0.6 * stance, 0, k * 0.4); boardNode.rotationQuaternion = Q4.RotationYawPitchRoll(k * 1.2, 0, k * Math.PI * 0.9);
   } else { riderNode.rotation.z = 0; riderNode.position.set(0, 0, 0); }
+  // Admin-Effekte: Größe, Riesen-Board, Rakete
+  root.scaling.setAll(lerp(root.scaling.x, cheat.size, 1 - Math.exp(-dt * 5)));
+  const bs = lerp(boardNode.scaling.x, cheat.board, 1 - Math.exp(-dt * 5));
+  boardNode.scaling.setAll(bs);
+  riderNode.position.y += (DECK_Y + 0.03) * (bs - 1);
+  rocket.on = cheat.rocket;
+  if (cheat.rocket) rocket.thrust(running ? rocketT : 0);
+  hoverBtns.show(cheat.hover && isTouch && running);
   animateSkater(sk, dt, time);
   const v = Math.hypot(sk.vx, sk.vz);
   for (const w of wheels) w.rotation.x += (sk.mode === 'ground' ? v : 0) / 0.027 * dt * 0.2;
@@ -934,11 +945,36 @@ engine.runRenderLoop(() => scene.render());
 renderMenu();
 $('session').disabled = $('free').disabled = true;
 scene.executeWhenReady(() => { $('session').disabled = $('free').disabled = false; });
-window.__skate = { get sk() { return sk; }, set sk(v) { sk = v; } }; // zum Testen
+window.__skate = { get sk() { return sk; }, set sk(v) { sk = v; }, cheat }; // zum Testen
 
 // =====================================================================
 // 👑 Admin-Werkzeuge (nur dranoelgaming mit Admin-Code)
 // =====================================================================
+// Rakete auf dem Rücken, Regenbogen hinter dem Brett, Touch-Knopf zum Schweben
+const rocket = createRocket(scene, riderNode, new V3(0, 1.05, -0.22), 1.3);
+const trailNode = new B.TransformNode('trailNode', scene); trailNode.parent = base; trailNode.position.set(0, 0.06, -0.45);
+const rainbow = createRainbow(scene, trailNode, 0.7);
+const hoverBtns = holdButtons([{ key: 'up', label: '⬆' }]);
+let rocketT = 0;
+function adminPowers(inp, dt) {
+  const fx = Math.sin(sk.heading), fz = Math.cos(sk.heading);
+  rocketT = 0;
+  if (sk.mode === 'bail' || sk.mode === 'grind') return;
+  // 🚀 Rakete: W / Schieben = starker Schub nach vorn (bis ~90 km/h)
+  if (cheat.rocket && inp.push) {
+    rocketT = 1;
+    const v = sk.vx * fx + sk.vz * fz;
+    if (v < 25) { sk.vx += fx * 14 * dt; sk.vz += fz * 14 * dt; }
+  }
+  // 🛸 Hoverboard: Leertaste gedrückt halten = in der Luft nach oben schweben
+  if (cheat.hover && sk.mode === 'air' && (keys.has('Space') || hoverBtns.state.up || touch.manual)) {
+    if (sk.y < 40) sk.vy = Math.min(sk.vy + 9.81 * cheat.grav * 1.6 * dt, 6);
+    if (inp.push && Math.hypot(sk.vx, sk.vz) < 12) { sk.vx += fx * 6 * dt; sk.vz += fz * 6 * dt; }
+    // Lenken im Schweben: Flugrichtung folgt der Blickrichtung (A/D dreht)
+    if (inp.steer) { const h = Math.hypot(sk.vx, sk.vz); sk.vx = fx * h; sk.vz = fz * h; }
+    sk.vert = null;
+  }
+}
 function teleport(x, z, heading) {
   Object.assign(sk, { x, z, y: heightAt(x, z), vx: 0, vy: 0, vz: 0, heading, mode: 'ground', flip: null, grab: null, grind: null, manual: null, vert: null });
   sk.safe = { x, z, heading }; camYaw = heading; combo = null; renderCombo();
@@ -957,6 +993,17 @@ setupAdmin({
     { label: 'Mondschwerkraft', toggle: true, get: () => cheat.grav < 1, set: (v) => (cheat.grav = v ? 0.4 : 1) },
     { label: 'Kein Sturz', toggle: true, get: () => cheat.noBail, set: (v) => (cheat.noBail = v) },
     { label: 'Mega-Sprung & Tempo', toggle: true, get: () => cheat.mega, set: (v) => (cheat.mega = v) },
+    { label: '🚀 Raketen-Board (W)', toggle: true, get: () => cheat.rocket, set: (v) => (cheat.rocket = v) },
+    { label: '🛸 Hoverboard (Leertaste halten)', toggle: true, get: () => cheat.hover, set: (v) => (cheat.hover = v) },
+    { label: '✨ Punkte ×10', toggle: true, get: () => cheat.x10, set: (v) => (cheat.x10 = v) },
+    { section: 'Spaß' },
+    { label: '🦖 Riesen-Skater', toggle: true, get: () => cheat.size > 1, set: (v) => (cheat.size = v ? 2.5 : 1) },
+    { label: '🐭 Mini-Skater', toggle: true, get: () => cheat.size < 1, set: (v) => (cheat.size = v ? 0.45 : 1) },
+    { label: '🛹 Riesen-Board', toggle: true, get: () => cheat.board > 1, set: (v) => (cheat.board = v ? 2.6 : 1) },
+    { label: '🌈 Regenbogen-Spur', toggle: true, get: () => rainbow.on, set: (v) => (rainbow.on = v) },
+    { label: '🐌 Zeitlupe', toggle: true, get: () => cheat.time < 1, set: (v) => (cheat.time = v ? 0.35 : 1) },
+    { label: '🎉 Konfetti!', close: true, run: () => { confetti(scene, root.position.add(new V3(0, 2 * cheat.size, 0)), 500); audio.goal(); } },
+    { label: '💸 Geldregen', close: true, run: () => { save.money += 2500; persist(); checkGoals(); for (let k = 0; k < 3; k++) confetti(scene, root.position.add(new V3((k - 1) * 2, 4, 1)), 300); return '💸 +2.500 €'; } },
     { section: 'Session' },
     { label: '⏱ +60 Sekunden', run: () => { if (mode !== 'session') return 'Keine Session aktiv'; sessionT += 60; return '+60 s'; } },
     { label: '🛞 Alle Rollen', run: () => { if (mode !== 'session') return 'Keine Session aktiv'; ROLLS.forEach((_, i) => { rollsGot.add(i); rollMeshes[i].setEnabled(false); }); stats.rolls = 5; checkGoals(); return 'Alle 5 Rollen'; } },
